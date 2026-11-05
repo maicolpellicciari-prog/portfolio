@@ -82,7 +82,7 @@ ISIN_MAP = {
     'BTC':          ('BTC-USD', 'USD'),        # Bitcoin
     'IT0000380664': ('0P00000U75.F', 'EUR'),   # Euromobiliare Flessibile
     'FR0000121667': ('EL.PA', 'EUR'),          # EssilorLuxottica
-    'RUBINO AZIONARIO': (None, 'EUR'),         # Rubino → manuale (nessun ticker live)
+    'RUBINO AZIONARIO': (None, 'EUR'),         # Rubino (Previmoda) → valore quota mensile dal sito Previmoda
     # ── Martina ──
     'IE00B4L5Y983': ('SWDA.MI', 'EUR'),        # iShares World
     'IE00BJ5JPG56': ('ICGA.DE', 'EUR'),        # iShares China (Xetra)
@@ -109,6 +109,9 @@ FONDIONLINE_ISINS = set(FONDIONLINE_URLS.keys())
 # Fondi per cui Yahoo restituisce un'altra serie/classe di quote: il prezzo si prende prima da FondiOnline
 FONDIONLINE_FIRST = {'IT0005367757'}   # Eurizon Tesoreria Euro (Yahoo 16,33 vs NAV banca 16,065 al 30/09/2026)
 BORSA_ITALIANA_ISINS = {'IT0005631590', 'IT0005635583', 'IT0005240350', 'IT0005637399'}
+# Fondo pensione: il valore quota si pubblica una volta al mese (fine mese, con qualche giorno di ritardo)
+PREVIMODA_ISINS = {'RUBINO AZIONARIO'}
+PREVIMODA_URL = 'https://www.previmoda.it/comparto-rubino/'
 
 # ---------------------------------------------------------------------------
 # Lettura dati
@@ -200,6 +203,30 @@ def fetch_borsa_italiana(isin):
         print("   Borsa Italiana", isin, e)
     return None
 
+MESI_IT = {'gennaio':1,'febbraio':2,'marzo':3,'aprile':4,'maggio':5,'giugno':6,'luglio':7,'agosto':8,
+           'settembre':9,'ottobre':10,'novembre':11,'dicembre':12}
+
+def fetch_previmoda_rubino():
+    """Ultimo valore quota mensile del comparto Rubino dalla tabella 'Andamento valore quota' del sito Previmoda.
+    Ritorna (prezzo, 'YYYY-MM') oppure (None, None)."""
+    if not requests:
+        return None, None
+    try:
+        r = requests.get(PREVIMODA_URL, headers=HEADERS, timeout=20)
+        if r.status_code != 200:
+            return None, None
+        txt = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', re.sub(r'<script.*?</script>|<style.*?</style>', '', r.text, flags=re.S)))
+        best = None
+        for mese, anno, val in re.findall(r'(Gennaio|Febbraio|Marzo|Aprile|Maggio|Giugno|Luglio|Agosto|Settembre|Ottobre|Novembre|Dicembre)\s+(20\d{2})\s*\u20ac\s*([\d]+,[\d]{2,4})', txt, flags=re.I):
+            key = (int(anno), MESI_IT[mese.lower()])
+            if best is None or key > best[0]:
+                best = (key, float(val.replace('.', '').replace(',', '.')))
+        if best:
+            return best[1], f"{best[0][0]}-{best[0][1]:02d}"
+    except Exception as e:
+        print("   Previmoda", e)
+    return None, None
+
 def yahoo_symbol_from_isin(isin):
     """Chiede a Yahoo il simbolo corrispondente a un ISIN (utile per i fondi)."""
     if not requests:
@@ -224,10 +251,13 @@ def update_prices(data):
 
     ok = stale = skip = fail = 0
     for isin, (ticker, currency) in ISIN_MAP.items():
-        if ticker is None and isin not in FONDIONLINE_ISINS and isin not in BORSA_ITALIANA_ISINS:
+        if ticker is None and isin not in FONDIONLINE_ISINS and isin not in BORSA_ITALIANA_ISINS and isin not in PREVIMODA_ISINS:
             skip += 1
             continue
-        if isin in BORSA_ITALIANA_ISINS:
+        if isin in PREVIMODA_ISINS:
+            price, mese = fetch_previmoda_rubino()
+            fonte = f"Previmoda, valore quota {mese}" if price else None
+        elif isin in BORSA_ITALIANA_ISINS:
             price, fonte = fetch_borsa_italiana(isin), "Borsa Italiana"
         elif ticker:
             price, fonte = fetch_yahoo(ticker), "Yahoo"

@@ -45,7 +45,7 @@ Chiavi usate in `settings`: `eurusd`, `last_updated`, `import_nomi` (nomi person
 | File | Ruolo |
 |---|---|
 | `index.html` | tutta l'app: interfaccia, calcoli, importatore estratti conto, scheda Notizie |
-| `aggiorna.py` | prezzi (Yahoo Finance, Borsa Italiana per i BTP, FondiOnline per alcuni fondi), snapshot settimanale, esportazione Excel opzionale |
+| `aggiorna.py` | prezzi (Yahoo Finance, Borsa Italiana per i BTP, FondiOnline per alcuni fondi, sito Previmoda per il comparto Rubino: valore quota mensile), snapshot settimanale, esportazione Excel opzionale |
 | `supabase/functions/market-feed/index.ts` | **funzione di Supabase** chiamata da pg_cron alle 22:30 UTC lun-ven: indici, VIX, oro, Bitcoin, cambio, Treasury, petrolio → `settings.market_snapshot` e titoli Google News per le posizioni → `settings.company_news`. Il segreto di chiamata sta in `private.secrets` (non nel codice) |
 | `market_snapshot.py`, `company_news.py` | stessi compiti della funzione, da lanciare a mano in locale se serve (non sono più nel workflow) |
 | `earnings.py` | trimestrali (ultima e prossima, utile per azione atteso/reale) delle societa' piu' pesanti, anche dentro ETF e fondi (look-through, tabella `LOOK` di `index.html`) → `settings.earnings` |
