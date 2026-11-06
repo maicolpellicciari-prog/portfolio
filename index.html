@@ -130,6 +130,16 @@ header.top .brand span{color:var(--accent)}
 .cp-chk input{width:auto;accent-color:var(--accent)}
 .cp-chk .v{margin-left:auto;font-family:'DM Mono'}
 
+.pp-sem{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.pp-s{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.pp-st{display:flex;align-items:center;gap:7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);margin-bottom:6px;font-weight:600}
+.pp-st i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.pp-sv{font-family:'DM Mono';font-size:22px;font-weight:500}
+.pp-ss{font-size:11.5px;color:var(--dim);margin-top:3px;line-height:1.4}
+.pp-ev{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1fr 30px;gap:6px;align-items:center;margin-bottom:8px}
+.pp-ev button{background:var(--panel2);border:1px solid var(--line);color:var(--dim);border-radius:7px;padding:6px}
+@media(max-width:640px){.pp-ev{grid-template-columns:1fr 1fr}}
+
 /* Table */
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .actions button{background:var(--panel);border:none;box-shadow:0 1px 2px rgba(0,0,0,.08);color:var(--txt);padding:9px 15px;border-radius:999px;font-size:13px;font-weight:500}
@@ -431,7 +441,7 @@ function showPricesAge(){
 }
 // ============================ RENDER ============================
 function buildTabs(){
-  const tabs=[["maicol","Maicol"],["martina","Martina"],["combinato","Combinato"],["storico","Storico"],["movimenti","Movimenti"],["spese","Spese"],["cassa","Cassa e PAC"],["registro","Registro"],["notizie","Notizie"]];
+  const tabs=[["maicol","Maicol"],["martina","Martina"],["combinato","Combinato"],["storico","Storico"],["movimenti","Movimenti"],["spese","Spese"],["pac","PAC"],["cassa","Cassa"],["registro","Registro"],["notizie","Notizie"]];
   $("#tabs").innerHTML = tabs.map(([k,l])=>`<button class="tab ${k===currentTab?'active':''}" data-tab="${k}">${l}</button>`).join("");
   $("#tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{currentTab=b.dataset.tab;buildTabs();render();});
 }
@@ -447,6 +457,7 @@ function render(){
   else if(currentTab==='storico') v.innerHTML=storicoHTML();
   else if(currentTab==='movimenti') v.innerHTML=movimentiHTML();
   else if(currentTab==='spese'){ renderSpese(); return; }
+  else if(currentTab==='pac'){ renderPac(); return; }
   else if(currentTab==='cassa'){ renderCassa(); return; }
   else if(currentTab==='registro'){ renderRegistro(); return; }
   else if(currentTab==='notizie'){ renderNotizie(); return; }
@@ -769,15 +780,10 @@ async function renderCassa(){
 const cpNum = x => (x===null||x===undefined||x===''||isNaN(+x)) ? null : +x;
 const cpMonthLabel = m => new Date(m+'-01T12:00:00').toLocaleDateString('it-IT',{month:'short',year:'2-digit'});
 
-function cassaHTML(){
-  const cp=state.cp;
-  const hs=[...state.maicol.holdings,...state.martina.holdings];
-  const cashItems=[...state.maicol.cash_items.map(c=>({...c,pf:'Maicol'})),...state.martina.cash_items.map(c=>({...c,pf:'Martina'}))];
-  const pens=[...state.maicol.pension_items,...state.martina.pension_items];
-  const t=totals(hs,cashItems,pens);
-
-  // flussi ultimi 12 mesi (stessa definizione della scheda Spese)
-  const nowM=new Date().toISOString().slice(0,7);   // il mese in corso e' incompleto: restano fuori dalle medie
+// Flussi degli ultimi 12 mesi completi (il mese in corso e' incompleto: resta fuori dalle medie).
+// Entrate/spese come nella scheda Spese; investito = acquisti di titoli, fondi, PAC e crypto, esclusi i singoli acquisti sopra soglia.
+function cpFlows(cp){
+  const nowM=new Date().toISOString().slice(0,7);
   const A=spAgg(spState.rows), ms=A.months.filter(m=>m!==nowM).slice(-12), T=spTotFor(A,ms), n=Math.max(1,ms.length);
   const spMese=T.u/n, risparmio=T.e-T.u;
   const inv={Maicol:{},Martina:{}}, soglia=cpNum(cp.soglia)||0; let straord=0, nStraord=0;
@@ -789,7 +795,18 @@ function cassaHTML(){
     inv[r.persona][m]=(inv[r.persona][m]||0)+a;
   });
   const sumP=p=>ms.reduce((s,m)=>s+(inv[p][m]||0),0);
-  const investito=sumP('Maicol')+sumP('Martina');
+  return {nowM,A,ms,T,n,spMese,risparmio,inv,soglia,straord,nStraord,sumP,investito:sumP('Maicol')+sumP('Martina')};
+}
+
+function cassaHTML(){
+  const cp=state.cp;
+  const hs=[...state.maicol.holdings,...state.martina.holdings];
+  const cashItems=[...state.maicol.cash_items.map(c=>({...c,pf:'Maicol'})),...state.martina.cash_items.map(c=>({...c,pf:'Martina'}))];
+  const pens=[...state.maicol.pension_items,...state.martina.pension_items];
+  const t=totals(hs,cashItems,pens);
+
+  // flussi ultimi 12 mesi completi
+  const {nowM,A,ms,T,n,spMese,risparmio,inv,soglia,straord,nStraord,sumP,investito}=cpFlows(cp);
 
   // cassa strategica = cassa + bond "parcheggio" scelti
   const parkable=hs.filter(h=>{ const m=classMix(h); return m.bond===1||m.liq===1; });
@@ -820,16 +837,10 @@ function cassaHTML(){
   const kv=(k,v,cls)=>`<div class="cp-kv${cls?' '+cls:''}"><span>${k}</span><b>${v}</b></div>`;
   const inputNum=(id,val,ph)=>`<input class="cp-in" type="number" step="any" id="${id}" value="${val===null||val===undefined?'':val}" placeholder="${ph||'da compilare'}">`;
 
-  // tabella PAC mensile
-  const tgM=cpNum(cp.pac.maicol), tgT=cpNum(cp.pac.martina);
-  const stato=(v,tg)=>tg===null?'':(v>=tg?'cp-ok':(v>0?'':'cp-warn'));
-  const pacRows=ms.map(m=>{ const a=inv.Maicol[m]||0,b=inv.Martina[m]||0;
-    return `<tr><td>${cpMonthLabel(m)}</td><td class="${stato(a,tgM)}">${eur0(a)}</td><td class="${stato(b,tgT)}">${eur0(b)}</td><td>${eur0(a+b)}</td></tr>`; }).join('');
-  const sotto=(p,tg)=>tg===null?'–':ms.filter(m=>(inv[p][m]||0)<tg).length+' su '+ms.length;
 
   return `
-  <h2 style="margin-bottom:6px">Cassa e PAC</h2>
-  <div class="cp-sub">Compila i campi: si salvano da soli. I flussi sono sugli ultimi 12 mesi completi (${ms.length?cpMonthLabel(ms[0])+' – '+cpMonthLabel(ms[ms.length-1]):'–'}); il mese in corso resta fuori.</div>
+  <h2 style="margin-bottom:6px">Cassa</h2>
+  <div class="cp-sub">Compila i campi: si salvano da soli. Il piano del PAC è nella scheda PAC. I flussi sono sugli ultimi 12 mesi completi (${ms.length?cpMonthLabel(ms[0])+' – '+cpMonthLabel(ms[ms.length-1]):'–'}); il mese in corso resta fuori.</div>
 
   <div class="kpis">
     <div class="kpi"><div class="lab">Patrimonio</div><div class="val">${eur0(t.total)}</div></div>
@@ -864,17 +875,10 @@ function cassaHTML(){
       ${kv('Investito in titoli, ritmo ordinario',eur0(investito))}${nStraord?kv('Acquisti straordinari (esclusi)',eur0(straord)+' · '+nStraord):''}
       ${kv('% del risparmio investito',PRIV?MASK:(risparmio>0?pct1(investito/risparmio*100):'–'))}
       ${kv('Resta in cassa o bond',eur0(risparmio-investito),'tot')}
-      <div class="cp-note">Titoli = acquisti di titoli, fondi, PAC e crypto; versamenti previdenziali e riscatto non contano. I singoli acquisti sopra la soglia indicata a destra (BTP, riallocazioni) restano fuori dal ritmo mensile e sono elencati a parte.</div>
+      <div class="cp-field"><label>Acquisto straordinario sopra (€)<span class="hint">escluso dal ritmo mensile (BTP, riallocazioni)</span></label>${inputNum('cp-soglia',cp.soglia,'10000')}</div>
+      <div class="cp-note">Titoli = acquisti di titoli, fondi, PAC e crypto; versamenti previdenziali e riscatto non contano. Il piano del PAC mensile è nella scheda PAC.</div>
     </div>
 
-    <div class="cp-card"><h3>PAC: versato per mese</h3>
-      <div class="cp-field"><label>Obiettivo mensile Maicol (€)</label>${inputNum('cp-pac-maicol',cp.pac.maicol)}</div>
-      <div class="cp-field"><label>Obiettivo mensile Martina (€)</label>${inputNum('cp-pac-martina',cp.pac.martina)}</div>
-      <div class="cp-field"><label>Acquisto straordinario sopra (€)<span class="hint">escluso dal ritmo mensile</span></label>${inputNum('cp-soglia',cp.soglia,'10000')}</div>
-      <table class="cp-tbl" style="margin-top:8px"><thead><tr><th>Mese</th><th>Maicol</th><th>Martina</th><th>Totale</th></tr></thead><tbody>${pacRows}
-        <tr class="tot"><td>Media/mese</td><td>${eur0(sumP('Maicol')/n)}</td><td>${eur0(sumP('Martina')/n)}</td><td>${eur0(pacAtt)}</td></tr>
-        <tr><td>Mesi sotto obiettivo</td><td>${sotto('Maicol',tgM)}</td><td>${sotto('Martina',tgT)}</td><td></td></tr></tbody></table>
-    </div>
   </div>
 
   <div class="cp-grid">
@@ -909,7 +913,7 @@ function cassaWire(){
   const bind=(id,set)=>{ const el=V.querySelector('#'+id); if(el) el.onchange=()=>{ set(el.value===''?null:+el.value); cpSaveSoon(); renderCassa(); }; };
   bind('cp-riserva',x=>cp.riserva=x); bind('cp-crollo',x=>cp.crollo=x); bind('cp-pmax',x=>cp.perdita_max=x);
   bind('cp-da',x=>cp.da_investire=x); bind('cp-mesi',x=>cp.mesi_ingresso=x);
-  bind('cp-soglia',x=>cp.soglia=x); bind('cp-pac-maicol',x=>cp.pac.maicol=x); bind('cp-pac-martina',x=>cp.pac.martina=x);
+  bind('cp-soglia',x=>cp.soglia=x);
   V.querySelectorAll('[data-park]').forEach(el=>el.onchange=()=>{
     const k=el.dataset.park; cp.parcheggio=cp.parcheggio.filter(x=>x!==k); if(el.checked) cp.parcheggio.push(k);
     cpSaveSoon(); renderCassa(); });
@@ -918,6 +922,255 @@ function cassaWire(){
     cpSaveSoon(); renderCassa(); });
   V.querySelectorAll('[data-ob-del]').forEach(el=>el.onclick=()=>{ cp.obiettivi.splice(+el.dataset.obDel,1); cpSaveSoon(); renderCassa(); });
   const add=V.querySelector('#cp-add-ob'); if(add) add.onclick=()=>{ cp.obiettivi.push({nome:'',importo:null,data:''}); cpSaveSoon(); renderCassa(); };
+}
+
+// ============================ PAC: piano, questo mese, direzione ============================
+// Il piano (versamenti, obiettivi di allocazione, ipotesi) e' salvato in settings, chiave 'pac_piano'. Campi vuoti finche' non li compili.
+const PP_CLS = ['glob','them','single','em','bond','liq','comm','crypto'];   // tipologie del portafoglio PAC (senza EssilorLuxottica e fondi pensione)
+const PP_PICK = ['glob','em','comm','crypto'];                               // tipologie per cui suggerisco lo strumento che hai gia'
+const ppDefault = () => ({base:null, versamento:{maicol:null, martina:null}, target:{}, tolleranza:5,
+  eta:35, fire:{eta:55, spesa:60000, swr:3.5}, rend:{prud:2.5, base:3.5, amb:4.5}, cash_rend:0,
+  risparmio:null, aumento:null, eventi:[], casa:{importo:null, data:''}});
+async function ppLoad(){
+  try{
+    const {data}=await sb.from('settings').select('value').eq('key','pac_piano').maybeSingle();
+    if(data&&data.value){ const c=JSON.parse(data.value), d=ppDefault();
+      return {...d, ...c, versamento:{...d.versamento,...(c.versamento||{})}, target:c.target||{}, fire:{...d.fire,...(c.fire||{})},
+        rend:{...d.rend,...(c.rend||{})}, casa:{...d.casa,...(c.casa||{})}, eventi:c.eventi||[]}; }
+  }catch(e){}
+  return ppDefault();
+}
+let ppTimer=null;
+function ppSaveSoon(){
+  clearTimeout(ppTimer);
+  ppTimer=setTimeout(async()=>{
+    const {error}=await sb.from('settings').upsert({key:'pac_piano',value:JSON.stringify(state.pp)},{onConflict:'key'});
+    setStatus(error?('Errore salvataggio: '+error.message):'Salvato');
+  },400);
+}
+async function renderPac(){
+  const v=$("#view");
+  if(!state.pp||!state.cp||!spState.rows){
+    v.innerHTML='<div class="empty">Carico…</div>';
+    if(!spState.rows) spState.rows=await spLoad();
+    if(!state.cp) state.cp=await cpLoad();
+    if(!state.pp) state.pp=await ppLoad();
+  }
+  if(currentTab!=='pac') return;
+  v.innerHTML=pacHTML(); pacWire(); pacDraw();
+}
+
+// Simulazione mensile in euro reali: due "borse", investito (rendimento r) e cassa (rendimento cash_rend).
+// Ogni mese il PAC va nell'investito, il resto del risparmio in cassa (se il risparmio scende sotto il PAC la differenza esce dalla cassa).
+function ppSim(pp, I0, C0, S0, P0, rate, months, startYM){
+  const rm=Math.pow(1+rate/100,1/12)-1, rc=Math.pow(1+(cpNum(pp.cash_rend)||0)/100,1/12)-1, aum=(cpNum(pp.aumento)||0)/100;
+  const [y0,m0]=startYM.split('-').map(Number), out=[I0+C0]; let I=I0, C=C0;
+  for(let m=1;m<=months;m++){
+    const d=new Date(y0,m0-1+m,1), ym=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    const inc=Math.pow(1+aum,Math.floor((m-1)/12)); let S=S0*inc, P=P0*inc;
+    pp.eventi.forEach(e=>{ if(e.da&&ym>=e.da&&(!e.a||ym<=e.a)){ S+=cpNum(e.dS)||0; P+=cpNum(e.dP)||0; } });
+    P=Math.max(0,P);
+    I=I*(1+rm)+P; C=C*(1+rc)+(S-P);
+    if(pp.casa.data&&cpNum(pp.casa.importo)&&ym===pp.casa.data.slice(0,7)) C-=cpNum(pp.casa.importo);
+    if(C<0){ I+=C; C=0; }
+    out.push(I+C);
+  }
+  return out;
+}
+const ppFmtAge = a => a===null ? 'oltre 65' : (Math.floor(a)+' anni'+(Math.round((a%1)*12)? ' e '+Math.round((a%1)*12)+' mesi':''));
+
+function pacData(){
+  const pp=state.pp, cp=state.cp;
+  const hsAll=[...state.maicol.holdings,...state.martina.holdings];
+  const hs=hsAll.filter(h=>!isExtraHolding(h));
+  const F=cpFlows(cp);
+  const ca=classAgg(hs,[]), T=PP_CLS.reduce((s,k)=>s+(ca[k]||0),0);
+  const cashAll=[...state.maicol.cash_items,...state.martina.cash_items].reduce((s,c)=>s+(+c.value||0),0);
+  const I0=hsAll.filter(h=>!isPensionHolding(h)).reduce((s,h)=>s+valEur(h),0);   // investito liquido, EssilorLuxottica inclusa
+  const libero=I0+cashAll;
+  const vers={maicol:cpNum(pp.versamento.maicol)||0, martina:cpNum(pp.versamento.martina)||0}, pacTot=vers.maicol+vers.martina;
+  const S0=cpNum(pp.risparmio)!==null?cpNum(pp.risparmio):F.risparmio/F.n;       // risparmio mensile previsto
+  const age0=cpNum(pp.eta)||35, fireEta=cpNum(pp.fire.eta)||55;
+  const cap=(cpNum(pp.fire.spesa)||0)/((cpNum(pp.fire.swr)||3.5)/100);
+  const hasPlan=pacTot>0;
+  const tgSum=PP_CLS.reduce((s,k)=>s+(cpNum(pp.target[k])||0),0);
+  return {pp,cp,F,hsAll,hs,ca,T,cashAll,I0,libero,vers,pacTot,S0,age0,fireEta,cap,hasPlan,tgSum};
+}
+
+function pacHTML(){
+  const D=pacData(), {pp,F,ca,T,vers,pacTot,libero,cashAll,I0,S0,age0,fireEta,cap,tgSum}=D;
+  const nowM=F.nowM, ms=F.ms, tol=cpNum(pp.tolleranza)||5;
+  const input=(path,val,ph,type,w)=>`<input class="cp-in"${w?` style="width:${w}px !important"`:''} type="${type||'number'}" step="any" data-pp="${path}" value="${val===null||val===undefined?'':val}" placeholder="${ph===undefined?'da compilare':ph}">`;
+  const kv=(k,v,cls)=>`<div class="cp-kv${cls?' '+cls:''}"><span>${k}</span><b>${v}</b></div>`;
+
+  // --- questo mese: pianificato / fatto per persona
+  const monthRows=spState.rows.filter(r=>r.tipo==='investimento'&&r.conta!=='no'&&CP_TITOLI.includes(r.categoria)&&(r.data||'').slice(0,7)===nowM);
+  const done=p=>monthRows.filter(r=>r.persona===p).reduce((s,r)=>{ const a=-(+r.importo_eur||0); return s+((F.soglia&&a>F.soglia)?0:a); },0);
+  const badge=(act,plan)=>!plan?'<span class="dim">–</span>':(act>=plan?'<span class="cp-ok">Fatto</span>':(act>0?`<span>Parziale ${Math.round(act/plan*100)}%</span>`:'<span class="cp-warn">Da fare</span>'));
+
+  // --- regola: il versamento va dove sei piu' sotto obiettivo
+  let alloc=null;
+  if(tgSum>0&&pacTot>0){
+    const tot=T+pacTot, need={}; let sumNeed=0;
+    PP_CLS.forEach(k=>{ need[k]=Math.max(0,(cpNum(pp.target[k])||0)/tgSum*tot-(ca[k]||0)); sumNeed+=need[k]; });
+    alloc={};
+    PP_CLS.forEach(k=>{ const tg=(cpNum(pp.target[k])||0)/tgSum;
+      alloc[k]= sumNeed<=0 ? pacTot*tg : (sumNeed>=pacTot ? need[k]*pacTot/sumNeed : need[k]+(pacTot-sumNeed)*tg); });
+  }
+  const pick=(pf,k)=>{ if(!PP_PICK.includes(k)) return '—';
+    const h=D.hsAll.filter(x=>x.portfolio===pf&&classMix(x)[k]===1&&!isExtraHolding(x)).sort((a,b)=>valEur(b)-valEur(a))[0]; return h?h.name:'—'; };
+  const share=p=>pacTot?vers[p]/pacTot:0;
+
+  // --- allocazione vs obiettivo
+  const allocRows=PP_CLS.map(k=>{ const cur=T?(ca[k]||0)/T*100:0, tg=cpNum(pp.target[k]), d=tg===null?null:cur-tg;
+    const after=alloc?((ca[k]||0)+alloc[k])/(T+pacTot)*100:null;
+    return {k,cur,tg,d,after}; }).filter(r=>r.cur>0.05||(r.tg||0)>0);
+  const maxDev=tgSum>0?Math.max(...allocRows.map(r=>Math.abs(r.d||0))):null;
+
+  // --- versamenti vs piano (12 mesi completi)
+  const sumAct=p=>F.sumP(p==='maicol'?'Maicol':'Martina');
+  const planned=(vers.maicol+vers.martina)*ms.length, actual=F.investito;
+  const adher=planned>0?actual/planned*100:null;
+  let cum=0;
+  const vRows=ms.map(m=>{ const a=F.inv.Maicol[m]||0,b=F.inv.Martina[m]||0; cum+=a+b-pacTot;
+    return `<tr><td>${cpMonthLabel(m)}</td><td class="${vers.maicol?(a>=vers.maicol?'cp-ok':(a>0?'':'cp-warn')):''}">${eur0(a)}</td><td class="${vers.martina?(b>=vers.martina?'cp-ok':(b>0?'':'cp-warn')):''}">${eur0(b)}</td><td>${eur0(a+b)}</td><td class="${cum<0?'cp-warn':'cp-ok'}">${pacTot?(cum>=0?'+':'−')+eur0(Math.abs(cum)):'–'}</td></tr>`; }).join('');
+
+  // --- proiezione
+  const months=Math.max(12,(65-age0)*12), startYM=nowM;
+  const effPac=F.investito/F.n;
+  const sc={prud:cpNum(pp.rend.prud),base:cpNum(pp.rend.base),amb:cpNum(pp.rend.amb)};
+  const ageOf=arr=>{ const i=arr.findIndex(v=>v>=cap); return i<0?null:age0+i/12; };
+  const sim={}, simE={};
+  Object.keys(sc).forEach(k=>{ sim[k]=ppSim(pp,I0,cashAll,S0,pacTot,sc[k]||0,months,startYM); simE[k]=ppSim(pp,I0,cashAll,S0,effPac,sc[k]||0,months,startYM); });
+  state._ppSim={sim,months,cap,age0};
+  const fireP=ageOf(sim.base), fireE=ageOf(simE.base);
+
+  // --- traiettoria rispetto al punto di partenza
+  let traj=null;
+  if(pp.base&&pp.base.data){
+    const mEl=Math.max(0,Math.round((Date.now()-new Date(pp.base.data+'T12:00:00'))/(30.44*864e5)));
+    const arr=ppSim(pp,pp.base.i,pp.base.c,S0,pacTot,sc.base||0,mEl,pp.base.data.slice(0,7));
+    const exp=arr[arr.length-1]; traj={exp,delta:exp?(libero-exp)/exp*100:0,mEl};
+  }
+
+  // --- semafori
+  const lv=(v,g,a)=>v>=g?'ok':(v>=a?'mid':'bad');
+  const sems=[
+    {t:'Versamenti',lv:adher===null?null:lv(adher,95,80),big:adher===null?'–':PRIV?MASK:pct1(adher),sub:adher===null?'imposta i versamenti mensili':`versato ${eur0(actual)} su ${eur0(planned)} previsti (12 mesi)`},
+    {t:'Allocazione',lv:maxDev===null?null:(maxDev<=tol?'ok':(maxDev<=2*tol?'mid':'bad')),big:maxDev===null?'–':(PRIV?MASK:pct1(maxDev)),sub:maxDev===null?'imposta gli obiettivi di allocazione':`massimo scostamento (soglia ${tol} punti)`},
+    {t:'Patrimonio vs piano',lv:traj?lv(traj.delta,-3,-10):null,big:traj?(PRIV?MASK:(()=>{ const dv=Math.round(traj.delta*10)/10||0; return (dv>0?'+':'')+pct1(dv); })()):'–',sub:traj?`rispetto al previsto dopo ${traj.mEl} mesi`:'fissa il punto di partenza'},
+    {t:'Età FIRE stimata',lv:!D.hasPlan?null:(fireP!==null&&fireP<=fireEta?'ok':(fireP!==null&&fireP<=fireEta+3?'mid':'bad')),big:D.hasPlan?ppFmtAge(fireP):'–',sub:D.hasPlan?`scenario base, obiettivo ${fireEta} anni`:'imposta i versamenti mensili'},
+  ];
+  const dot={ok:'#34d399',mid:'#e3b23c',bad:'#f87171'};
+
+  const tgRows=PP_CLS.map(k=>`<div class="cp-field"><label>${AC[k].label}</label>${input('target.'+k,cpNum(pp.target[k]),'%',undefined,90)}</div>`).join('');
+  const evRows=pp.eventi.map((e,i)=>`<div class="pp-ev"><input class="cp-in wide" data-pe="${i}|nome" value="${(e.nome||'').replace(/"/g,'&quot;')}" placeholder="Es. nascita figlio"><input class="cp-in" style="width:100% !important" type="month" data-pe="${i}|da" value="${e.da||''}" title="da"><input class="cp-in" style="width:100% !important" type="month" data-pe="${i}|a" value="${e.a||''}" title="fino a (vuoto = per sempre)"><input class="cp-in" style="width:100% !important" type="number" step="any" data-pe="${i}|dS" value="${e.dS??''}" placeholder="Δ risparmio €/mese"><input class="cp-in" style="width:100% !important" type="number" step="any" data-pe="${i}|dP" value="${e.dP??''}" placeholder="Δ PAC €/mese"><button data-pe-del="${i}">✕</button></div>`).join('');
+
+  return `
+  <h2 style="margin-bottom:6px">PAC</h2>
+  <div class="cp-sub">Il piano, cosa comprare questo mese e se stai andando nella direzione giusta. Compila i campi del piano: si salvano da soli.</div>
+
+  <div class="pp-sem">${sems.map(s=>`<div class="pp-s"><div class="pp-st"><i style="background:${s.lv?dot[s.lv]:'#8a93a6'}"></i>${s.t}</div><div class="pp-sv">${s.big}</div><div class="pp-ss">${s.sub}</div></div>`).join('')}</div>
+
+  <div class="cp-card"><h3>Questo mese (${cpMonthLabel(nowM)})</h3>
+    <div class="cp-grid" style="margin-bottom:0">
+      <div>${kv('Maicol: previsto / fatto',eur0(vers.maicol)+' / '+eur0(done('Maicol')))}<div style="text-align:right;font-size:12px">${badge(done('Maicol'),vers.maicol)}</div></div>
+      <div>${kv('Martina: previsto / fatto',eur0(vers.martina)+' / '+eur0(done('Martina')))}<div style="text-align:right;font-size:12px">${badge(done('Martina'),vers.martina)}</div></div>
+    </div>
+    ${alloc?`<div class="cp-sub" style="margin-top:12px">Regola: il versamento del mese va dove sei più sotto l'obiettivo di allocazione. Totale ${eur0(pacTot)}.</div>
+    <table class="cp-tbl"><thead><tr><th>Tipologia</th><th>Ora</th><th>Obiettivo</th><th>Maicol</th><th>Martina</th><th style="text-align:left">Strumento che hai già</th></tr></thead><tbody>
+    ${PP_CLS.filter(k=>alloc[k]>0.5).map(k=>`<tr><td>${AC[k].label}</td><td>${PRIV?MASK:pct1(T?(ca[k]||0)/T*100:0)}</td><td>${pct1(cpNum(pp.target[k])||0)}</td><td>${eur0(alloc[k]*share('maicol'))}</td><td>${eur0(alloc[k]*share('martina'))}</td><td style="text-align:left;font-family:Inter">${PP_PICK.includes(k)?'M: '+pick('maicol',k)+'<br>L: '+pick('martina',k):'scegli tu'}</td></tr>`).join('')}</tbody></table>`
+    :'<div class="cp-note">Imposta i versamenti mensili e gli obiettivi di allocazione (nel piano, sotto) per vedere dove va ogni versamento.</div>'}
+    <div class="cp-sub" style="margin-top:12px">Acquisti registrati questo mese</div>
+    ${monthRows.length?`<table class="cp-tbl"><tbody>${monthRows.map(r=>`<tr><td>${(r.data||'').slice(5)} · ${r.persona}</td><td style="text-align:left;font-family:Inter">${(r.descrizione||'').slice(0,60)}</td><td>${eur0(-(+r.importo_eur||0))}</td></tr>`).join('')}</tbody></table>`:'<div class="cp-note">Nessun acquisto registrato questo mese (aggiornati con l\'importatore delle spese).</div>'}
+  </div>
+
+  <div class="cp-grid">
+    <div class="cp-card"><h3>Allocazione vs obiettivo</h3>
+      ${tgSum>0?`<table class="cp-tbl"><thead><tr><th>Tipologia</th><th>Ora</th><th>Obiettivo</th><th>Scostam.</th><th>Dopo il mese</th></tr></thead><tbody>
+      ${allocRows.map(r=>`<tr class="${r.d===null?'':(Math.abs(r.d)<=tol?'ok':(Math.abs(r.d)<=2*tol?'':'bad'))}"><td>${AC[r.k].label}</td><td>${PRIV?MASK:pct1(r.cur)}</td><td>${r.tg===null?'–':pct1(r.tg)}</td><td>${r.d===null||PRIV?'–':(r.d>=0?'+':'')+r.d.toFixed(1).replace('.',',')+' pt'}</td><td>${r.after===null||PRIV?'–':pct1(r.after)}</td></tr>`).join('')}</tbody></table>
+      <div class="cp-note">Sul portafoglio ${eur0(T)} (senza EssilorLuxottica e fondi pensione, senza cassa).</div>`:'<div class="cp-note">Compila gli obiettivi di allocazione nel piano per vedere gli scostamenti.</div>'}
+    </div>
+    <div class="cp-card"><h3>Versamenti vs piano (12 mesi)</h3>
+      <table class="cp-tbl"><thead><tr><th>Mese</th><th>Maicol</th><th>Martina</th><th>Totale</th><th>Cumulato vs piano</th></tr></thead><tbody>${vRows}
+      <tr class="tot"><td>Media/mese</td><td>${eur0(sumAct('maicol')/F.n)}</td><td>${eur0(sumAct('martina')/F.n)}</td><td>${eur0(effPac)}</td><td></td></tr></tbody></table>
+      <div class="cp-note">Acquisti sopra ${eur0(F.soglia)} (BTP, riallocazioni) esclusi${F.nStraord?`: ${eur0(F.straord)} in ${F.nStraord}`:''}. La soglia si cambia nella scheda Cassa.</div>
+    </div>
+  </div>
+
+  <div class="cp-card"><h3>Direzione: proiezione del patrimonio liquido</h3>
+    <div class="cp-sub">Patrimonio libero oggi ${eur0(libero)} (investito ${eur0(I0)} + cassa ${eur0(cashAll)}), fondi pensione esclusi. Euro reali (potere d'acquisto di oggi). Obiettivo FIRE: ${eur0(cap)} (spesa ${eur0(cpNum(pp.fire.spesa)||0)} ÷ SWR ${pct1(cpNum(pp.fire.swr)||3.5)}).</div>
+    <div class="chartwrap" style="height:260px"><canvas id="pp-chart"></canvas></div>
+    <table class="cp-tbl" style="margin-top:12px"><thead><tr><th>Scenario (rendimento reale)</th><th>Età FIRE con il piano</th><th>Con il ritmo degli ultimi 12 mesi</th></tr></thead><tbody>
+      ${[['prud','Prudente'],['base','Base'],['amb','Ambizioso']].map(([k,l])=>`<tr><td>${l} · ${pct1(sc[k]||0)}</td><td>${D.hasPlan?ppFmtAge(ageOf(sim[k])):'–'}</td><td>${ppFmtAge(ageOf(simE[k]))}</td></tr>`).join('')}</tbody></table>
+    <div class="cp-note">Il PAC va investito, il resto del risparmio (${eur0(S0)}/mese in tutto) resta in cassa al rendimento indicato. Con il figlio e la casa nelle variazioni sotto, le curve cambiano. ${traj?`Punto di partenza ${pp.base.data}: previsto oggi ${eur0(traj.exp)}, reale ${eur0(libero)}.`:''}</div>
+  </div>
+
+  <div class="cp-card"><h3>Il piano</h3>
+    <div class="cp-grid" style="margin-bottom:0">
+      <div>
+        <div class="cp-sub">Versamenti e risparmio</div>
+        <div class="cp-field"><label>PAC mensile Maicol (€)</label>${input('versamento.maicol',pp.versamento.maicol)}</div>
+        <div class="cp-field"><label>PAC mensile Martina (€)</label>${input('versamento.martina',pp.versamento.martina)}</div>
+        <div class="cp-field"><label>Risparmio mensile previsto (€)<span class="hint">vuoto = media ultimi 12 mesi: ${eur0(F.risparmio/F.n)}</span></label>${input('risparmio',cpNum(pp.risparmio),eur0(F.risparmio/F.n).replace('€',''))}</div>
+        <div class="cp-field"><label>Aumento annuo dei versamenti (%)</label>${input('aumento',pp.aumento,'0')}</div>
+        <div class="cp-field"><label>Rendimento della cassa (% reale)</label>${input('cash_rend',pp.cash_rend,'0')}</div>
+        <div class="cp-sub" style="margin-top:12px">Obiettivo FIRE e ipotesi</div>
+        <div class="cp-field"><label>La tua età oggi</label>${input('eta',pp.eta,'35')}</div>
+        <div class="cp-field"><label>Età obiettivo FIRE</label>${input('fire.eta',pp.fire.eta,'55')}</div>
+        <div class="cp-field"><label>Spesa annua in pensione (€)</label>${input('fire.spesa',pp.fire.spesa,'60000')}</div>
+        <div class="cp-field"><label>Tasso di prelievo SWR (%)</label>${input('fire.swr',pp.fire.swr,'3.5')}</div>
+        <div class="cp-field"><label>Rendimento reale: prudente / base / ambizioso (%)</label><span style="display:flex;gap:6px">${input('rend.prud',pp.rend.prud,'2.5',undefined,62)}${input('rend.base',pp.rend.base,'3.5',undefined,62)}${input('rend.amb',pp.rend.amb,'4.5',undefined,62)}</span></div>
+      </div>
+      <div>
+        <div class="cp-sub">Obiettivo di allocazione del portafoglio (somma ${PRIV?MASK:pct1(tgSum)}${tgSum>0&&Math.abs(tgSum-100)>0.01?' <span class="cp-warn">· deve fare 100%</span>':''})</div>
+        ${tgRows}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="cp-btn" id="pp-fill">Parti dall'allocazione attuale</button><button class="cp-btn" id="pp-clear">Azzera obiettivi</button></div>
+        <div class="cp-field" style="margin-top:8px"><label>Tolleranza scostamento (punti %)</label>${input('tolleranza',pp.tolleranza,'5',undefined,90)}</div>
+      </div>
+    </div>
+    <div class="cp-sub" style="margin-top:14px">Variazioni previste (figlio, cambio di lavoro, altro): cambiano risparmio e/o PAC da un mese in poi</div>
+    ${evRows}
+    <button class="cp-btn" id="pp-add-ev">+ Aggiungi variazione</button>
+    <div class="cp-sub" style="margin-top:14px">Acquisto della casa (esce dalla cassa)</div>
+    <div class="cp-field"><label>Importo (€) e mese</label><span style="display:flex;gap:6px">${input('casa.importo',cpNum(pp.casa.importo),'€',undefined,110)}<input class="cp-in" style="width:150px !important" type="month" data-pp="casa.data" value="${(pp.casa.data||'').slice(0,7)}"></span></div>
+    <div class="cp-sub" style="margin-top:14px">Punto di partenza per il confronto con la traiettoria</div>
+    <div class="cp-field"><label>${pp.base?`Fissato il ${pp.base.data}: patrimonio libero ${eur0(pp.base.i+pp.base.c)}`:'Non ancora fissato'}</label><button class="cp-btn" id="pp-base">${pp.base?'Ri-fissa a oggi':'Fissa a oggi'}</button></div>
+  </div>
+  <div class="cp-note">Strumento di calcolo, non una raccomandazione di investimento.</div>`;
+}
+
+function pacDraw(){
+  const cv=document.getElementById('pp-chart'); if(!cv||!state._ppSim) return;
+  const {sim,months,cap,age0}=state._ppSim;
+  if(charts.pp) charts.pp.destroy();
+  const labels=[], idx=[]; for(let m=0;m<=months;m+=12){ labels.push(Math.round(age0+m/12)); idx.push(m); }
+  const ds=(k,l,c)=>({label:l,data:idx.map(m=>Math.round(sim[k][m])),borderColor:c,backgroundColor:'transparent',tension:.25,pointRadius:0,borderWidth:2});
+  charts.pp=new Chart(cv,{type:'line',data:{labels,datasets:[ds('prud','Prudente','#38bdf8'),ds('base','Base','#e3b23c'),ds('amb','Ambizioso','#34d399'),
+      {label:'Obiettivo FIRE',data:idx.map(()=>Math.round(cap)),borderColor:'#f87171',borderDash:[6,4],pointRadius:0,borderWidth:1.5,backgroundColor:'transparent'}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{color:'#6e6e73',font:{size:11}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+eur0(c.raw)}}},
+      scales:{x:{title:{display:true,text:'età',color:'#6e6e73'},ticks:{color:'#6e6e73',font:{size:10}},grid:{color:'#ececf0'}},
+              y:{ticks:{color:'#6e6e73',font:{size:10},callback:v=>PRIV?'':(v/1000000).toFixed(1).replace('.',',')+' M'},grid:{color:'#ececf0'}}}}});
+}
+
+function pacWire(){
+  const pp=state.pp, V=$("#view");
+  const setPath=(path,val)=>{ const ks=path.split('.'); let o=pp; for(let i=0;i<ks.length-1;i++) o=o[ks[i]]; o[ks[ks.length-1]]=val; };
+  V.querySelectorAll('[data-pp]').forEach(el=>el.onchange=()=>{
+    const v=el.type==='number'?(el.value===''?null:+el.value):el.value;
+    setPath(el.dataset.pp,v); ppSaveSoon(); renderPac(); });
+  V.querySelectorAll('[data-pe]').forEach(el=>el.onchange=()=>{
+    const [i,f]=el.dataset.pe.split('|'); pp.eventi[+i][f]=(f==='dS'||f==='dP')?(el.value===''?null:+el.value):el.value; ppSaveSoon(); renderPac(); });
+  V.querySelectorAll('[data-pe-del]').forEach(el=>el.onclick=()=>{ pp.eventi.splice(+el.dataset.peDel,1); ppSaveSoon(); renderPac(); });
+  const add=V.querySelector('#pp-add-ev'); if(add) add.onclick=()=>{ pp.eventi.push({nome:'',da:'',a:'',dS:null,dP:null}); ppSaveSoon(); renderPac(); };
+  const fill=V.querySelector('#pp-fill'); if(fill) fill.onclick=()=>{
+    const d=pacData(); if(!d.T) return; const t={}; let s=0, big=null;
+    PP_CLS.forEach(k=>{ const v=Math.round((d.ca[k]||0)/d.T*100); if(v>0){ t[k]=v; s+=v; if(big===null||v>t[big]) big=k; } });
+    if(big&&s!==100) t[big]+=100-s; pp.target=t; ppSaveSoon(); renderPac(); };
+  const clr=V.querySelector('#pp-clear'); if(clr) clr.onclick=()=>{ pp.target={}; ppSaveSoon(); renderPac(); };
+  const base=V.querySelector('#pp-base'); if(base) base.onclick=()=>{
+    const d=pacData(); pp.base={data:new Date().toISOString().slice(0,10),i:Math.round(d.I0),c:Math.round(d.cashAll)}; ppSaveSoon(); renderPac(); };
 }
 
 // ============================ WIRING ============================
