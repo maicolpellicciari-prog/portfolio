@@ -2067,6 +2067,11 @@ function nzBrief(p,row){
         +(t.why?'<div class="nz-why"><b>Perch\u00e9 ti riguarda.</b> '+nzE(t.why)+'</div>':'')+'</div>';
     }).join('')+'</div>');
   }
+  if((p.headlines||[]).length){
+    h.push('<div class="nz-sec">TITOLI DEL GIORNO PER AREA <span style="font-weight:400">· '+p.headlines.reduce((n,g)=>n+((g.items||[]).length),0)+' notizie selezionate</span></div>'
+      +p.headlines.map((g,i)=>'<details class="rs-det"'+(i<2?' open':'')+'><summary><span class="t">'+nzE(g.area)+'<small>'+(g.items||[]).length+' notizie</small></span>'+(g.lead?'<span class="s">'+nzE(g.lead)+'</span>':'')+'</summary><div class="rs-body"><ul class="nz-sum" style="margin-top:6px">'
+        +(g.items||[]).map(x=>'<li style="grid-template-columns:1fr"><span>'+nzE(x.text)+nzSrc({src:x.source,url:x.url})+'</span></li>').join('')+'</ul></div></details>').join(''));
+  }
   if((p.watch||[]).length)h.push('<div class="nz-sec">TITOLI SOTTO OSSERVAZIONE</div><div class="nz-tw"><table><thead><tr><th>Posizione</th><th>Peso</th><th>Novit\u00e0 nelle fonti</th><th>Lettura</th></tr></thead><tbody>'
     +p.watch.map(w=>'<tr><td class="nm">'+nzE(w.name)+'</td><td>'+nzW(w.weight||'')+'</td><td>'+nzE(w.news)+nzLinks(w.links)+'</td><td>'+nzE(w.reading)+'</td></tr>').join('')+'</tbody></table></div>');
   const er=p.earnings||{};

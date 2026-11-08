@@ -1,7 +1,8 @@
-// market-feed: fotografia dei mercati (Yahoo Finance) e titoli di notizie (Google News) per la scheda "Notizie".
+// market-feed: fotografia dei mercati (Yahoo Finance), titoli di notizie (Google News) e titoli dai feed RSS di piu' testate
+// e fonti ufficiali per la scheda "Notizie".
 // Chiamata ogni sera da pg_cron (22:30 UTC, lun-ven). Autenticazione: intestazione x-feed-token, confrontata con il segreto
 // custodito nel database (private.secrets, letto via get_feed_token()); verify_jwt e' disattivato perche' lo chiama il database.
-// Scrive in settings le chiavi 'market_snapshot' e 'company_news', lette dalla routine del riassunto.
+// Scrive in settings le chiavi 'market_snapshot', 'company_news' e 'news_feed', lette dalla routine del riassunto.
 // Copia di riferimento: la versione in uso e' quella pubblicata su Supabase (Edge Functions > market-feed).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -164,13 +165,95 @@ async function news() {
   return { ok: items.length, errors };
 }
 
+// ---- Feed RSS: titoli (con una breve anteprima e il link) di piu' testate e fonti ufficiali, ultime 36 ore ----
+// [nome, url, area, massimo titoli]. Solo titoli e anteprima di poche righe: il dettaglio resta sul sito della fonte.
+const FEEDS: [string, string, string, number][] = [
+  ["CNBC Top News", "https://www.cnbc.com/id/100003114/device/rss/rss.html", "USA e mercati", 12],
+  ["CNBC Markets", "https://www.cnbc.com/id/20910258/device/rss/rss.html", "USA e mercati", 8],
+  ["CNBC Finance", "https://www.cnbc.com/id/10000664/device/rss/rss.html", "USA e mercati", 8],
+  ["CNBC Earnings", "https://www.cnbc.com/id/15839135/device/rss/rss.html", "Societa' e utili", 10],
+  ["CNBC World", "https://www.cnbc.com/id/100727362/device/rss/rss.html", "Mondo e geopolitica", 10],
+  ["MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "USA e mercati", 10],
+  ["MarketWatch Bulletins", "https://feeds.content.dowjones.io/public/rss/mw_bulletins", "USA e mercati", 10],
+  ["Bloomberg Markets", "https://feeds.bloomberg.com/markets/news.rss", "USA e mercati", 14],
+  ["Bloomberg Economics", "https://feeds.bloomberg.com/economics/news.rss", "Economia e banche centrali", 8],
+  ["Bloomberg Politics", "https://feeds.bloomberg.com/politics/news.rss", "Mondo e geopolitica", 10],
+  ["Financial Times", "https://www.ft.com/?format=rss", "Mondo e geopolitica", 8],
+  ["Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "Economia e banche centrali", 6],
+  ["BCE", "https://www.ecb.europa.eu/rss/press.html", "Economia e banche centrali", 6],
+  ["BBC Business", "http://feeds.bbci.co.uk/news/business/rss.xml", "Europa e Italia", 10],
+  ["The Guardian Business", "https://www.theguardian.com/uk/business/rss", "Europa e Italia", 10],
+  ["ANSA Economia", "https://www.ansa.it/sito/notizie/economia/economia_rss.xml", "Europa e Italia", 8],
+  ["Il Messaggero Economia", "https://www.ilmessaggero.it/rss/economia.xml", "Europa e Italia", 10],
+  ["Adnkronos Economia", "https://www.adnkronos.com/RSS_Economia.xml", "Europa e Italia", 10],
+  ["Il Sole 24 Ore", "https://www.ilsole24ore.com/rss/finanza.xml", "Europa e Italia", 8],
+  ["SCMP Business", "https://www.scmp.com/rss/92/feed", "Asia e Cina", 10],
+  ["Nikkei Asia", "https://asia.nikkei.com/rss/feed/nar", "Asia e Cina", 10],
+  ["OilPrice", "https://oilprice.com/rss/main", "Energia e materie prime", 10],
+  ["Investing.com", "https://www.investing.com/rss/news.rss", "USA e mercati", 8],
+  ["Seeking Alpha", "https://seekingalpha.com/market_currents.xml", "Societa' e utili", 8],
+];
+function tag(b: string, name: string): string {
+  const m = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, "i").exec(b);
+  return m ? dec(m[1]) : "";
+}
+function plain(x: string): string {
+  return dec(x).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    .replace(/\s+/g, " ").trim();
+}
+async function oneFeed([name, url, area, max]: [string, string, string, number]) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, "Accept": "application/rss+xml,application/xml,text/xml,*/*" } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const xml = await r.text();
+  const items: { title: string; date: string; link: string; snippet: string }[] = [];
+  for (const m of xml.matchAll(/<(item|entry)[ >]([\s\S]*?)<\/\1>/g)) {
+    const b = m[2];
+    const title = plain(tag(b, "title"));
+    if (!title) continue;
+    const ds = tag(b, "pubDate") || tag(b, "published") || tag(b, "updated") || tag(b, "dc:date");
+    const t = Date.parse(ds);
+    if (!isNaN(t) && Date.now() - t > 36 * 3600e3) continue;
+    let link = plain(tag(b, "link"));
+    if (!link) link = /<link[^>]*href="([^"]+)"/i.exec(b)?.[1] || "";
+    if (!link.startsWith("https://")) link = link.replace(/^http:\/\//, "https://");
+    const snippet = plain(tag(b, "description") || tag(b, "summary") || tag(b, "content")).slice(0, 170);
+    items.push({ title, date: isNaN(t) ? "" : new Date(t).toISOString().slice(0, 16) + "+00:00", link: link.startsWith("https://") ? link : "", snippet });
+    if (items.length >= max) break;
+  }
+  return { name, area, items };
+}
+async function feeds() {
+  const errors: string[] = [];
+  const res = await inBatches(FEEDS, 6, async (f) => {
+    try { return await oneFeed(f); }
+    catch (e) { errors.push(`${f[0]}: ${String((e as Error).message).slice(0, 50)}`); return { name: f[0], area: f[2], items: [] }; }
+  });
+  const seen = new Set<string>();   // stesso titolo da piu' fonti: tengo la prima
+  for (const s of res) {
+    s.items = s.items.filter((i) => {
+      const k = i.title.toLowerCase().replace(/\W+/g, " ").slice(0, 70);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+  const sources = res.filter((s) => s.items.length);
+  if (!sources.length) throw new Error("nessun feed letto: " + errors.join("; "));
+  const payload = { generated_at: new Date().toISOString().slice(0, 19) + "+00:00", sources, errors };
+  const { error } = await sb.from("settings").upsert([{ key: "news_feed", value: JSON.stringify(payload) }], { onConflict: "key" });
+  if (error) throw new Error(error.message);
+  return { ok: sources.length, titoli: sources.reduce((a, s) => a + s.items.length, 0), errors };
+}
+
 Deno.serve(async (req: Request) => {
   const { data: expected } = await sb.rpc("get_feed_token");
   const given = req.headers.get("x-feed-token") || "";
   if (!expected || given.length !== expected.length || given !== expected) return new Response("non autorizzato", { status: 401 });
   const only = new URL(req.url).searchParams.get("only");
   const out: Record<string, unknown> = {};
-  for (const [k, fn] of [["markets", markets], ["news", news]] as [string, () => Promise<unknown>][]) {
+  for (const [k, fn] of [["markets", markets], ["news", news], ["feeds", feeds]] as [string, () => Promise<unknown>][]) {
     if (only && only !== k) continue;
     try { out[k] = await fn(); } catch (e) { out[k] = { error: String((e as Error).message) }; }
   }

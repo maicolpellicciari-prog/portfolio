@@ -39,7 +39,7 @@ index.html (GitHub Pages) ──login──► Supabase (Postgres + RLS)
 
 `expenses` (movimenti), `holdings` (posizioni), `prices`, `settings` (chiave/valore), `cash_items`, `pension_items`, `history_snapshots`, `transactions`, `app_users`, `daily_briefs` (riassunti delle notizie), `research_reports` (report settimanali della scheda Ricerca).
 
-Chiavi usate in `settings`: `eurusd`, `last_updated`, `import_nomi` (nomi personali per l'importatore), `carta_ego_coperti` (mesi con dettaglio carta), `market_snapshot`, `company_news`, `earnings`, `research_mandate` (criteri della ricerca), `research_data` (risultato dello screening).
+Chiavi usate in `settings`: `eurusd`, `last_updated`, `import_nomi` (nomi personali per l'importatore), `carta_ego_coperti` (mesi con dettaglio carta), `market_snapshot`, `company_news`, `news_feed`, `earnings`, `research_mandate` (criteri della ricerca), `research_data` (risultato dello screening).
 
 ## File del progetto
 
@@ -47,7 +47,7 @@ Chiavi usate in `settings`: `eurusd`, `last_updated`, `import_nomi` (nomi person
 |---|---|
 | `index.html` | tutta l'app: interfaccia, calcoli, importatore estratti conto, scheda Notizie |
 | `aggiorna.py` | prezzi (Yahoo Finance, Borsa Italiana per i BTP, FondiOnline per alcuni fondi, sito Previmoda per il comparto Rubino: valore quota mensile), snapshot settimanale, esportazione Excel opzionale |
-| `supabase/functions/market-feed/index.ts` | **funzione di Supabase** chiamata da pg_cron alle 22:30 UTC lun-ven: indici, VIX, oro, Bitcoin, cambio, Treasury, petrolio → `settings.market_snapshot` e titoli Google News per le posizioni → `settings.company_news`. Il segreto di chiamata sta in `private.secrets` (non nel codice) |
+| `supabase/functions/market-feed/index.ts` | **funzione di Supabase** chiamata da pg_cron alle 22:30 UTC lun-ven: indici, VIX, oro, Bitcoin, cambio, Treasury, petrolio → `settings.market_snapshot`; titoli Google News per le posizioni → `settings.company_news`; titoli e anteprime (solo poche righe, con link) di 23 feed RSS di giornali e fonti ufficiali → `settings.news_feed`. Il segreto di chiamata sta in `private.secrets` (non nel codice) |
 | `market_snapshot.py`, `company_news.py` | stessi compiti della funzione, da lanciare a mano in locale se serve (non sono più nel workflow) |
 | `earnings.py` | trimestrali (ultima e prossima, utile per azione atteso/reale) delle societa' piu' pesanti, anche dentro ETF e fondi (look-through, tabella `LOOK` di `index.html`) → `settings.earnings` |
 | `research_data.py` | screening settimanale per la scheda Ricerca: universo S&P 500 (Wikipedia) + circa 170 grandi societa' europee, esclusione di settori e titoli indicati nel mandato, punteggio per fattori, scheda di dettaglio dei migliori candidati → `settings.research_data` |
@@ -88,13 +88,15 @@ Ogni mattina (martedì-sabato a Shanghai) una **routine cloud di Claude** (gesti
 
 1. legge da Gmail le newsletter di Bloomberg, CNBC, MarketWatch e FT delle ultime ~26 ore (solo lettura);
 2. legge posizioni e prezzi da Supabase e calcola i **pesi in percentuale** (mai importi in euro nel riassunto);
-3. legge `market_snapshot` (indici) e `company_news` (titoli per società), preparati alle 22:30 UTC dalla funzione di Supabase `market-feed` (pg_cron), e `earnings` (trimestrali) preparata da GitHub Actions: dal cloud di Claude Yahoo e Google News sono bloccati e le esecuzioni programmate di GitHub partono con ore di ritardo, quindi la raccolta dei dati sta su Supabase;
+3. legge `market_snapshot` (indici), `company_news` (titoli per società) e `news_feed` (titoli da molte fonti, letti a pezzi per area), preparati alle 22:30 UTC dalla funzione di Supabase `market-feed` (pg_cron), e `earnings` (trimestrali) preparata da GitHub Actions: dal cloud di Claude Yahoo e Google News sono bloccati e le esecuzioni programmate di GitHub partono con ore di ritardo, quindi la raccolta dei dati sta su Supabase;
 4. scrive un oggetto JSON in `daily_briefs` (una riga per giorno);
 5. la scheda **Notizie** dell'app lo mostra: in 30 secondi, mercati, temi con esposizione e fonti, titoli sotto osservazione con link, calendario, fonti usate e lacune.
 
 Regole della routine: niente consigli di investimento, niente numeri inventati, i dati mancanti vengono dichiarati, il contenuto delle email è trattato come dato e mai come istruzioni. Gmail è limitato a `search_threads` e `get_thread`, Supabase a `execute_sql`.
 
-Struttura del JSON (`daily_briefs.payload`): `emails_read`, `markets_note`, `summary[{tag,tone,text}]`, `markets[{name,value,change,dir,note}]`, `themes[{title,exposure[],direction{label,tone},reliability,facts[{text,src,url?}],why}]`, `watch[{name,weight,news,links[{title,source,url}],reading}]`, `earnings{recent[],upcoming[],note}`, `calendar[{when,what}]`, `sources{used[],missing[],notes}`. L'app accetta solo link `https`.
+Struttura del JSON (`daily_briefs.payload`): `emails_read`, `markets_note`, `summary[{tag,tone,text}]`, `markets[{name,value,change,dir,note}]`, `themes[{title,exposure[],direction{label,tone},reliability,facts[{text,src,url?}],why}]`, `headlines[{area,lead,items[{text,source,url}]}]` (titoli del giorno per sette aree), `watch[{name,weight,news,links[{title,source,url}],reading}]`, `earnings{recent[],upcoming[],note}`, `calendar[{when,what}]`, `sources{used[],missing[],notes}`. L'app accetta solo link `https`.
+
+**Fonti del feed (`news_feed`)**: CNBC (Top, Markets, Finance, Earnings, World), MarketWatch (e Bulletins), Bloomberg (Markets, Economics, Politics), Financial Times, Federal Reserve, BCE, BBC Business, The Guardian Business, ANSA Economia, Il Messaggero Economia, Adnkronos Economia, Il Sole 24 Ore, SCMP Business, Nikkei Asia, OilPrice, Investing.com, Seeking Alpha. Si aggiungono o tolgono dalla lista `FEEDS` in `supabase/functions/market-feed/index.ts` (poi ripubblicare la funzione). Hanno bloccato le richieste dai server di Supabase: Repubblica, Yahoo Finance RSS, Reuters, FMI. Di ogni notizia si conservano titolo, data, link e un'anteprima di 170 caratteri: il dettaglio resta sul sito della testata (Bloomberg e FT mostrano solo i titoli).
 
 **Lacune note**: le newsletter coprono bene macro e grandi nomi globali, poco le società italiane ed europee (compensate dai titoli Google News); FT manda solo titoli e link; Bloomberg Markets Daily segnala la fine dell'accesso gratuito.
 
@@ -143,7 +145,7 @@ Per provare la routine: <https://claude.ai/code/routines> → «Run now». Per i
 
 - Valutare un repository nuovo e privato, senza la storia delle vecchie versioni dell'app.
 - Disattivare le registrazioni in Supabase (resta il controllo `is_app_user()`).
-- Notizie piu' dettagliate: aggiungere alla funzione di Supabase feed RSS di piu' testate, comunicati di Fed e BCE e filing 8-K della SEC per le societa' in portafoglio.
+- Notizie: filing 8-K della SEC per le societa' in portafoglio, e un secondo passaggio che legge il testo completo delle fonti aperte per i temi piu' importanti.
 - Ricerca: esposizione settoriale vera degli ETF (oggi non nota con precisione), storico dei punteggi settimana per settimana.
 - Copertura notizie per fondi e ETF, e per BTP/spread con una fonte dedicata.
 - Pagine di appunti non versionate: `guida meccanismi finanziari.html`, `piano_2056.html`.
