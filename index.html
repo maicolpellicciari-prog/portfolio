@@ -74,7 +74,7 @@ header.top .brand span{color:var(--accent)}
 .kpi .sub{font-size:12.5px;font-weight:500;margin-top:2px}
 
 /* Charts */
-.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:22px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin-bottom:22px}
 .chartcard{background:var(--panel);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:16px}
 .chartcard h3{font-size:13px;color:var(--dim);margin-bottom:10px;font-weight:600;letter-spacing:0}
 .chartwrap{position:relative;height:180px}
@@ -84,7 +84,7 @@ header.top .brand span{color:var(--accent)}
 .ana-flag{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--txt);cursor:pointer;user-select:none}
 .ana-flag input{width:auto;accent-color:var(--accent)}
 .ana-tot{font-size:12px;color:var(--dim)}
-.ana{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:22px}
+.ana{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px;margin-bottom:22px}
 .ana .chartcard{padding:16px 18px}
 .al-row{padding:8px 0;border-bottom:1px solid var(--line)}
 .al-row:last-of-type{border-bottom:none}
@@ -99,7 +99,7 @@ header.top .brand span{color:var(--accent)}
 .al-note{font-size:11.5px;color:var(--dim);margin-top:10px;line-height:1.45}
 
 /* Cassa e PAC */
-.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin-bottom:12px}
+.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px;margin-bottom:12px}
 .cp-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
 .cp-card h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);margin-bottom:10px;font-family:'Inter';font-weight:600}
 .cp-sub{font-size:12px;color:var(--dim);margin:-4px 0 10px;line-height:1.45}
@@ -130,7 +130,7 @@ header.top .brand span{color:var(--accent)}
 .cp-chk input{width:auto;accent-color:var(--accent)}
 .cp-chk .v{margin-left:auto;font-family:'DM Mono'}
 
-.pp-sem{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.pp-sem{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin-bottom:12px}
 .pp-s{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .pp-st{display:flex;align-items:center;gap:7px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);margin-bottom:6px;font-weight:600}
 .pp-st i{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -155,6 +155,31 @@ td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:right;white-
 td:first-child{text-align:left}
 tr:last-child td{border-bottom:none}
 tr:hover td{background:#fafafc}
+/* telefono: le tabelle scorrono in orizzontale invece di essere tagliate; la prima colonna resta visibile */
+@media(max-width:640px){
+  .panel{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  th,td{padding:9px 8px}
+  table{font-size:12px}
+  .pos-tbl th:first-child,.pos-tbl td:first-child{position:sticky;left:0;z-index:1;background:var(--panel);white-space:normal;min-width:118px;max-width:150px;box-shadow:1px 0 0 var(--line)}
+  .pos-tbl th:first-child{background:#fafafc}
+  .pos-tbl .badge{margin-left:0;display:inline-block;margin-top:2px}
+  #app{padding:16px 12px 48px}
+  /* iOS ingrandisce la pagina quando si tocca un campo con testo sotto i 16px */
+  input,select,textarea{font-size:16px}
+  .cp-card,.sp-card,.sp-dd,.nz-card{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .cp-row{grid-template-columns:1fr 1fr 34px}
+  .cp-row .cp-in.wide{grid-column:1/-1}
+  .pp-ev .cp-in.wide{grid-column:1/-1}
+  .cp-field{flex-wrap:wrap}
+  .cp-in{max-width:100%}
+  .nz-sum li{grid-template-columns:1fr;gap:4px}
+  .nz-cal{grid-template-columns:76px 1fr}
+  .nz-head h2{font-size:22px}
+  .kpi .val{font-size:21px}
+  .rg-bar select,.rg-bar input{min-width:0;flex:1 1 130px}
+  .modal{padding:18px}
+  header.top .brand{font-size:22px}
+}
 .nm{font-weight:600}
 .isin{font-size:11px;color:var(--dim)}
 .badge{display:inline-block;font-size:10.5px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--dim);margin-left:6px}
@@ -205,7 +230,7 @@ tr:hover td{background:#fafafc}
 .sp-sub{font-size:12px;color:var(--dim);margin-bottom:10px}
 .sp-cw{position:relative;height:230px}
 .sp-badge{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:999px;background:var(--fill);margin-left:6px}
-.sp-dd{background:var(--panel);border-radius:var(--r-lg);box-shadow:var(--shadow);margin-top:14px;overflow:hidden;display:none}
+.sp-dd{background:var(--panel);border-radius:var(--r-lg);box-shadow:var(--shadow);margin-top:14px;overflow-x:auto;display:none}
 .sp-ddh{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px}
 .sp-ddh button{background:var(--fill);border:none;color:var(--dim);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:500;cursor:pointer}
 .sp-tab{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -243,7 +268,7 @@ tr:hover td{background:#fafafc}
 .nz-tile .n{font-size:12px;color:var(--dim)}.nz-tile .v{font-size:18px;font-weight:700;letter-spacing:-.02em;margin-top:1px}
 .nz-tile .c{font-size:12.5px;font-weight:600}.nz-tile .s{font-size:10.5px;color:var(--dim);margin-top:2px}
 .nz-up{color:var(--pos)}.nz-dn{color:var(--neg)}
-.nz-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.nz-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px}
 .nz-theme{background:var(--panel);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:18px 20px}
 .nz-theme h4{font-size:15.5px;letter-spacing:-.01em;margin-bottom:8px}
 .nz-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -496,7 +521,7 @@ function positionsTable(pf){
     </tr>`;
   }).join("");
   return `<div class="panel"><div class="phead">Posizioni</div>
-    <table><thead><tr><th>Titolo</th><th>Qtà</th><th>P. Medio</th><th>P. Mercato</th><th>Valore</th><th>P&L</th><th></th></tr></thead>
+    <table class="pos-tbl"><thead><tr><th>Titolo</th><th>Qtà</th><th>P. Medio</th><th>P. Mercato</th><th>Valore</th><th>P&L</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>`;
 }
 
@@ -860,7 +885,7 @@ function cassaHTML(){
     <div class="cp-card"><h3>Come è divisa</h3>
       <div class="cp-field"><label>Riserva di emergenza (€)<span class="hint">6 mesi = ${eur0(spMese*6)} · 12 mesi = ${eur0(spMese*12)}</span></label>${inputNum('cp-riserva',cp.riserva)}</div>
       <div style="margin:10px 0 6px;font-size:12px;color:var(--dim)">Obiettivi con data (casa, figlio, altro)</div>
-      ${cp.obiettivi.map((o,i)=>`<div class="cp-row"><input class="cp-in wide" data-ob="${i}|nome" value="${(o.nome||'').replace(/"/g,'&quot;')}" placeholder="Nome"><input class="cp-in" style="width:110px !important" type="number" step="any" data-ob="${i}|importo" value="${o.importo??''}" placeholder="€"><input class="cp-in" style="width:140px !important" type="date" data-ob="${i}|data" value="${o.data||''}"><button data-ob-del="${i}">✕</button></div>`).join('')}
+      ${cp.obiettivi.map((o,i)=>`<div class="cp-row"><input class="cp-in wide" data-ob="${i}|nome" value="${(o.nome||'').replace(/"/g,'&quot;')}" placeholder="Nome"><input class="cp-in" style="width:110px !important;max-width:100%" type="number" step="any" data-ob="${i}|importo" value="${o.importo??''}" placeholder="€"><input class="cp-in" style="width:140px !important;max-width:100%" type="date" data-ob="${i}|data" value="${o.data||''}"><button data-ob-del="${i}">✕</button></div>`).join('')}
       <button class="cp-btn" id="cp-add-ob">+ Aggiungi obiettivo</button>
       ${segs.length&&haInput?`<div class="cp-stack">${segs.map(x=>`<i style="width:${x[1]/segTot*100}%;background:${x[2]}" title="${x[0]}"></i>`).join('')}</div>
         <div class="cp-leg">${segs.map(x=>`<span><i style="background:${x[2]}"></i>${x[0]} ${eur0(x[1])}</span>`).join('')}</div>`:''}
@@ -1133,7 +1158,7 @@ function pacHTML(){
     ${evRows}
     <button class="cp-btn" id="pp-add-ev">+ Aggiungi variazione</button>
     <div class="cp-sub" style="margin-top:14px">Acquisto della casa (esce dalla cassa)</div>
-    <div class="cp-field"><label>Importo (€) e mese</label><span style="display:flex;gap:6px">${input('casa.importo',cpNum(pp.casa.importo),'€',undefined,110)}<input class="cp-in" style="width:150px !important" type="month" data-pp="casa.data" value="${(pp.casa.data||'').slice(0,7)}"></span></div>
+    <div class="cp-field"><label>Importo (€) e mese</label><span style="display:flex;gap:6px">${input('casa.importo',cpNum(pp.casa.importo),'€',undefined,110)}<input class="cp-in" style="width:150px !important;max-width:100%" type="month" data-pp="casa.data" value="${(pp.casa.data||'').slice(0,7)}"></span></div>
     <div class="cp-sub" style="margin-top:14px">Punto di partenza per il confronto con la traiettoria</div>
     <div class="cp-field"><label>${pp.base?`Fissato il ${pp.base.data}: patrimonio libero ${eur0(pp.base.i+pp.base.c)}`:'Non ancora fissato'}</label><button class="cp-btn" id="pp-base">${pp.base?'Ri-fissa a oggi':'Fissa a oggi'}</button></div>
   </div>
