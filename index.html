@@ -286,6 +286,27 @@ tr:hover td{background:#fafafc}
 .nz-gap.ok{background:rgba(30,142,62,.12)}
 .nz-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:860px){.nz-two{grid-template-columns:1fr}}
+/* Ricerca */
+.rs-f{display:grid;grid-template-columns:72px 1fr 30px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+.rs-f i{display:block;height:6px;border-radius:3px;background:var(--fill);position:relative;overflow:hidden}
+.rs-f i::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--accent);border-radius:3px}
+.rs-f b{text-align:right;font-weight:600}
+.rs-sc{display:inline-block;min-width:44px;text-align:center;font-weight:700;font-size:13px;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.rs-det{background:var(--panel);border-radius:var(--r-lg);box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden}
+.rs-det>summary{list-style:none;cursor:pointer;padding:16px 20px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.rs-det>summary::-webkit-details-marker{display:none}
+.rs-det>summary .t{font-weight:700;font-size:16px;letter-spacing:-.01em}
+.rs-det>summary .t small{font-weight:500;color:var(--dim);font-size:12.5px;margin-left:6px}
+.rs-det>summary .s{grid-column:1/-1;font-size:13px;color:#3a3a3c}
+.rs-det[open]>summary{border-bottom:1px solid var(--line)}
+.rs-body{padding:6px 20px 18px}
+.rs-sec h5{font-size:13px;font-weight:600;color:var(--dim);margin:18px 0 6px}
+.rs-sec p{font-size:13.5px;margin:4px 0}
+.rs-sec ul{padding-left:18px;font-size:13.5px}.rs-sec li{margin:3px 0}
+.rs-scen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.rs-scen .nz-tile .v{font-size:14px;font-weight:600;letter-spacing:0}
+.rs-two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:700px){.rs-two{grid-template-columns:1fr}.rs-det>summary{padding:14px 14px}.rs-body{padding:4px 14px 16px}}
 .nz-foot{font-size:11.5px;color:var(--dim);text-align:center;margin-top:26px;line-height:1.5}
 body.priv .nz-w{filter:blur(6px);user-select:none}
 </style>
@@ -466,7 +487,7 @@ function showPricesAge(){
 }
 // ============================ RENDER ============================
 function buildTabs(){
-  const tabs=[["maicol","Maicol"],["martina","Martina"],["combinato","Combinato"],["storico","Storico"],["movimenti","Movimenti"],["spese","Spese"],["pac","PAC"],["cassa","Cassa"],["registro","Registro"],["notizie","Notizie"]];
+  const tabs=[["maicol","Maicol"],["martina","Martina"],["combinato","Combinato"],["storico","Storico"],["movimenti","Movimenti"],["spese","Spese"],["pac","PAC"],["cassa","Cassa"],["registro","Registro"],["notizie","Notizie"],["ricerca","Ricerca"]];
   $("#tabs").innerHTML = tabs.map(([k,l])=>`<button class="tab ${k===currentTab?'active':''}" data-tab="${k}">${l}</button>`).join("");
   $("#tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{currentTab=b.dataset.tab;buildTabs();render();});
 }
@@ -486,6 +507,7 @@ function render(){
   else if(currentTab==='cassa'){ renderCassa(); return; }
   else if(currentTab==='registro'){ renderRegistro(); return; }
   else if(currentTab==='notizie'){ renderNotizie(); return; }
+  else if(currentTab==='ricerca'){ renderRicerca(); return; }
   if(currentTab==='maicol'){ wirePortfolio('maicol'); wireAna(); }
   if(currentTab==='martina'){ wirePortfolio('martina'); wireAna(); }
   if(currentTab==='combinato'){ wireAna(); }
@@ -2083,6 +2105,59 @@ async function renderNotizie(){
   if(error){$("#view").innerHTML='<div class="empty">Errore: '+nzE(error.message)+'</div>';return;}
   nzState.rows=data||[];if(!nzState.sel||!nzState.rows.some(r=>r.brief_date===nzState.sel))nzState.sel=nzState.rows[0]&&nzState.rows[0].brief_date;
   nzDraw();
+}
+// ============================ RICERCA ============================
+// I report settimanali li scrive la routine cloud in research_reports (payload JSON) a partire da settings.research_data; qui si legge soltanto.
+const rsState={rows:null,sel:null};
+const RS_F=[['valore','Valore'],['qualita','Qualità'],['crescita','Crescita'],['prezzo','Prezzo'],['consenso','Consenso'],['rischio','Rischio']];
+const rsBars=f=>RS_F.map(([k,l])=>{const v=f&&f[k];return '<div class="rs-f"><span>'+l+'</span><i style="--w:'+(v==null||isNaN(v)?0:Math.max(0,Math.min(100,+v)))+'%"></i><b>'+(v==null||isNaN(v)?'n.d.':Math.round(+v))+'</b></div>';}).join('');
+const rsP=x=>x?'<p>'+nzE(x)+'</p>':'';
+const rsUl=a=>(a&&a.length)?'<ul>'+a.map(x=>'<li>'+nzE(typeof x==='string'?x:(x&&x.testo)||'')+'</li>').join('')+'</ul>':'';
+const rsSec=(t,body)=>body?'<div class="rs-sec"><h5>'+t+'</h5>'+body+'</div>':'';
+const rsSc=v=>'<span class="rs-sc">'+(v==null||isNaN(v)?'n.d.':Math.round(+v))+'</span>';
+function rsReport(r,open){
+  const kn=(r.numeri_chiave||[]).map(x=>'<div class="nz-tile"><div class="n">'+nzE(x.label)+'</div><div class="v">'+nzE(x.value)+'</div>'+(x.context?'<div class="s">'+nzE(x.context)+'</div>':'')+'</div>').join('');
+  const sc=(r.scenari||[]).map(x=>'<div class="nz-tile"><div class="n">'+nzE(x.nome)+'</div><div class="v">'+nzE(x.testo)+'</div>'+(x.ipotesi?'<div class="s">'+nzE(x.ipotesi)+'</div>':'')+'</div>').join('');
+  const nw=(r.notizie||[]).map(x=>nzUrl(x.url)?'<div style="margin-top:4px"><a class="nz-lnk" href="'+nzUrl(x.url)+'" target="_blank" rel="noopener noreferrer">'+nzE(x.titolo)+(x.fonte?' <span style="color:var(--dim)">· '+nzE(x.fonte)+(x.data?' · '+nzE(x.data):'')+'</span>':'')+'</a></div>':'<div style="margin-top:4px">'+nzE(x.titolo)+'</div>').join('');
+  return '<details class="rs-det"'+(open?' open':'')+'><summary><span class="t">'+nzE(r.name)+'<small>'+nzE(r.ticker)+' · '+nzE(r.sector||'')+(r.country?' · '+nzE(r.country):'')+'</small></span>'+rsSc(r.score)
+    +(r.tesi?'<span class="s">'+nzE(r.tesi)+'</span>':'')+'</summary><div class="rs-body">'
+    +'<div class="rs-two"><div>'+rsSec('Sintesi',rsP(r.sintesi))+rsSec('Che cosa fa',rsP(r.business))+'</div><div>'+rsSec('Punteggio per fattore (0-100, rispetto al settore)',rsBars(r.fattori))+'</div></div>'
+    +(kn?rsSec('Numeri chiave','<div class="nz-tiles">'+kn+'</div>'):'')
+    +rsSec('Valutazione',rsP(r.valutazione))+rsSec('Qualità e bilancio',rsP(r.qualita_bilancio))+rsSec('Crescita e stime',rsP(r.crescita_e_stime))
+    +rsSec('Prezzo e andamento',rsP(r.prezzo_e_momentum))+rsSec('Analisti',rsP(r.analisti))
+    +'<div class="rs-two"><div>'+rsSec('Possibili catalizzatori',rsUl(r.catalizzatori))+'</div><div>'+rsSec('Rischi',rsUl(r.rischi))+'</div></div>'
+    +(sc?rsSec('Scenari illustrativi (non previsioni)','<div class="rs-scen">'+sc+'</div>'):'')
+    +rsSec('Che cosa controllare',rsUl(r.cosa_monitorare))
+    +(r.sovrapposizione_portafoglio?rsSec('Rispetto al vostro portafoglio','<p class="nz-w">'+nzE(r.sovrapposizione_portafoglio)+'</p>'):'')
+    +((r.avvisi_dati||[]).length?'<div class="nz-gap"><b>Attenzione ai dati:</b> '+r.avvisi_dati.map(nzE).join('; ')+'</div>':'')
+    +(nw?rsSec('Notizie recenti',nw):'')
+    +'</div></details>';
+}
+function rsDraw(){
+  const v=$("#view"),rows=rsState.rows||[];
+  if(!rows.length){v.innerHTML='<div class="nz-card"><div class="empty">Nessun report ancora. La routine lo crea ogni lunedì alle 07:00 (ora di Shanghai), dopo la raccolta dei dati della domenica.</div></div>';return;}
+  const row=rows.find(r=>r.report_date===rsState.sel)||rows[0],p=row.payload||{},gen=row.created_at?new Date(row.created_at):null;
+  const stale=(Date.now()-new Date(rows[0].report_date+'T12:00:00'))>10*864e5;
+  const rk=(p.classifica||[]).map((x,i)=>'<tr><td>'+(i+1)+'</td><td class="nm" style="white-space:normal">'+nzE(x.name)+' <span class="dim">'+nzE(x.ticker)+'</span></td><td style="text-align:left">'+nzE(x.sector||'')+'</td><td>'+rsSc(x.score)+'</td>'
+    +RS_F.map(([k])=>'<td>'+(x.fattori&&x.fattori[k]!=null?Math.round(x.fattori[k]):'–')+'</td>').join('')+'<td>'+((x.avvisi||0)?'<span class="nz-chip mix">'+nzE(x.avvisi)+'</span>':'')+'</td></tr>').join('');
+  v.innerHTML='<div class="nz-head"><div><h2>Ricerca · '+nzE(new Date(row.report_date+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}))+'</h2><div class="meta">'
+    +(p.dati_al?'Dati al '+nzE(p.dati_al):'')+(p.universo_note?' · '+nzE(p.universo_note):'')+(gen?' · report generato il '+nzE(gen.toLocaleString('it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})):'')
+    +(stale&&row===rows[0]?' · <span style="color:#b45309">report non recente: controlla la routine</span>':'')+'</div></div>'
+    +'<select id="rs-sel" style="width:auto;min-width:180px">'+rows.map(r=>'<option value="'+nzE(r.report_date)+'"'+(r===row?' selected':'')+'>'+nzE(new Date(r.report_date+'T12:00:00').toLocaleDateString('it-IT',{day:'numeric',month:'long'}))+'</option>').join('')+'</select></div>'
+    +'<div class="nz-card"><h3>Come leggere questa pagina</h3><p style="font-size:13.5px">'+nzE(p.mandato||'')+'</p><p style="font-size:12.5px;color:var(--dim);margin-top:8px">'+nzE(p.metodo||'')+'</p></div>'
+    +(p.panoramica?'<div class="nz-card"><h3>Panoramica della settimana</h3><p style="font-size:13.5px">'+nzE(p.panoramica)+'</p></div>':'')
+    +(rk?'<div class="nz-sec">CLASSIFICA DELLO SCREENING</div><div class="nz-tw"><table style="white-space:nowrap"><thead><tr><th>#</th><th>Titolo</th><th>Settore</th><th>Punteggio</th>'+RS_F.map(x=>'<th>'+x[1]+'</th>').join('')+'<th>Avvisi</th></tr></thead><tbody>'+rk+'</tbody></table></div>':'')
+    +'<div class="nz-sec">REPORT PER TITOLO</div>'+(p.report||[]).map((r,i)=>rsReport(r,i===0)).join('')
+    +'<div class="nz-foot">Strumento di studio, non una raccomandazione di investimento: i punteggi ordinano i titoli da approfondire e non dicono se comprare o vendere.<br>Dati Yahoo Finance, ritardati e a volte imprecisi: verifica sui bilanci e sui comunicati ufficiali prima di qualunque decisione. Gli scenari sono esercizi di calcolo, non previsioni.'
+    +((p.fonti||[]).length?'<br>Fonti: '+p.fonti.map(nzE).join(', '):'')+'</div>';
+  $("#rs-sel").onchange=e=>{rsState.sel=e.target.value;rsDraw();};
+}
+async function renderRicerca(){
+  $("#view").innerHTML='<div class="empty">Carico…</div>';
+  const{data,error}=await sb.from('research_reports').select('report_date,created_at,payload').order('report_date',{ascending:false}).limit(12);
+  if(error){$("#view").innerHTML='<div class="empty">Errore: '+nzE(error.message)+'</div>';return;}
+  rsState.rows=data||[];if(!rsState.sel||!rsState.rows.some(r=>r.report_date===rsState.sel))rsState.sel=rsState.rows[0]&&rsState.rows[0].report_date;
+  rsDraw();
 }
 async function renderRegistro(){
   const v=$("#view");

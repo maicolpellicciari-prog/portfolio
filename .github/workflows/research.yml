@@ -1,0 +1,44 @@
+name: Ricerca settimanale
+
+# Domenica alle 12:00 UTC raccoglie i dati e fa lo screening per la scheda "Ricerca" (research_data.py):
+# universo S&P 500 + grandi societa' europee, punteggio per fattori, dettaglio dei migliori candidati -> settings.research_data.
+# La routine di Claude (domenica 23:00 UTC = lunedi' 07:00 a Shanghai) legge questi dati e scrive i report in research_reports.
+# Il giro dura circa 10-15 minuti; se GitHub parte in ritardo di qualche ora va bene lo stesso.
+# Usa gli stessi secrets degli altri workflow (SUPABASE_URL, SUPABASE_SERVICE_KEY).
+on:
+  schedule:
+    - cron: '0 12 * * 0'
+  workflow_dispatch:
+
+jobs:
+  ricerca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Installa dipendenze
+        run: pip install -r requirements.txt
+
+      - name: Controlla i secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
+            echo "::error::Mancano i secrets SUPABASE_URL e/o SUPABASE_SERVICE_KEY."
+            exit 1
+          fi
+
+      - name: Raccolta dati e screening
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: python research_data.py

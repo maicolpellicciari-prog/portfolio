@@ -14,6 +14,7 @@ App personale per seguire investimenti, entrate e spese di due persone. Una sola
 | Spese | entrate, uscite, risparmio e categorie degli ultimi 12 mesi, mensili o annuali; importazione degli estratti conto |
 | Registro | tutti i movimenti di entrambi con filtri, modifica della categoria/tipo e del flag «Conta» |
 | Notizie | riassunto giornaliero delle notizie e impatto sul portafoglio (vedi sotto) |
+| Ricerca | report settimanali su titoli di USA ed Europa, a partire da uno screening quantitativo (vedi «Scheda Ricerca») |
 
 In alto a destra: indicatore dell'ultimo aggiornamento prezzi, pulsante con l'occhio per **nascondere gli importi** (la scelta è ricordata sul dispositivo) ed «Esci». Il design è chiaro, con riquadri arrotondati e controlli in stile Apple.
 
@@ -36,9 +37,9 @@ index.html (GitHub Pages) ──login──► Supabase (Postgres + RLS)
 
 ### Tabelle principali
 
-`expenses` (movimenti), `holdings` (posizioni), `prices`, `settings` (chiave/valore), `cash_items`, `pension_items`, `history_snapshots`, `transactions`, `app_users`, `daily_briefs` (riassunti delle notizie).
+`expenses` (movimenti), `holdings` (posizioni), `prices`, `settings` (chiave/valore), `cash_items`, `pension_items`, `history_snapshots`, `transactions`, `app_users`, `daily_briefs` (riassunti delle notizie), `research_reports` (report settimanali della scheda Ricerca).
 
-Chiavi usate in `settings`: `eurusd`, `last_updated`, `import_nomi` (nomi personali per l'importatore), `carta_ego_coperti` (mesi con dettaglio carta), `market_snapshot`, `company_news`, `earnings`.
+Chiavi usate in `settings`: `eurusd`, `last_updated`, `import_nomi` (nomi personali per l'importatore), `carta_ego_coperti` (mesi con dettaglio carta), `market_snapshot`, `company_news`, `earnings`, `research_mandate` (criteri della ricerca), `research_data` (risultato dello screening).
 
 ## File del progetto
 
@@ -49,9 +50,11 @@ Chiavi usate in `settings`: `eurusd`, `last_updated`, `import_nomi` (nomi person
 | `supabase/functions/market-feed/index.ts` | **funzione di Supabase** chiamata da pg_cron alle 22:30 UTC lun-ven: indici, VIX, oro, Bitcoin, cambio, Treasury, petrolio → `settings.market_snapshot` e titoli Google News per le posizioni → `settings.company_news`. Il segreto di chiamata sta in `private.secrets` (non nel codice) |
 | `market_snapshot.py`, `company_news.py` | stessi compiti della funzione, da lanciare a mano in locale se serve (non sono più nel workflow) |
 | `earnings.py` | trimestrali (ultima e prossima, utile per azione atteso/reale) delle societa' piu' pesanti, anche dentro ETF e fondi (look-through, tabella `LOOK` di `index.html`) → `settings.earnings` |
+| `research_data.py` | screening settimanale per la scheda Ricerca: universo S&P 500 (Wikipedia) + circa 170 grandi societa' europee, esclusione di settori e titoli indicati nel mandato, punteggio per fattori, scheda di dettaglio dei migliori candidati → `settings.research_data` |
 | `expenses_schema.sql` | schema della tabella `expenses` |
 | `.github/workflows/update_prices.yml` | prezzi, lun-ven 19:30 UTC (snapshot il venerdì) |
 | `.github/workflows/earnings.yml` | trimestrali, lun-ven 22:15 UTC (parte con 2-3 ore di ritardo: va bene, cambiano piano) |
+| `.github/workflows/research.yml` | screening della ricerca, domenica 12:00 UTC (dura 10-15 minuti) |
 | `.github/workflows/keep_supabase_alive.yml` | richiesta leggera al database, lun e gio |
 | `pubblica.command` | doppio clic: commit e push **solo** dei file ammessi, con controllo di segreti e file riservati |
 | `requirements.txt`, `.env.example` | dipendenze Python e modello delle variabili d'ambiente |
@@ -95,6 +98,17 @@ Struttura del JSON (`daily_briefs.payload`): `emails_read`, `markets_note`, `sum
 
 **Lacune note**: le newsletter coprono bene macro e grandi nomi globali, poco le società italiane ed europee (compensate dai titoli Google News); FT manda solo titoli e link; Bloomberg Markets Daily segnala la fine dell'accesso gratuito.
 
+## Scheda Ricerca
+
+Ogni settimana un giro in due tempi produce report di approfondimento su alcuni titoli (USA ed Europa), nello stile di una ricerca azionaria. **Non sono raccomandazioni di investimento**: i punteggi ordinano i titoli da studiare, le valutazioni sono confronti numerici e gli scenari sono esercizi di calcolo.
+
+1. **Screening** (`research_data.py`, GitHub Actions, domenica 12:00 UTC). Legge il mandato da `settings.research_mandate` (se manca lo crea). Di base: esclude Tecnologia e Comunicazione e una lista di titoli di altri settori molto legati al tema AI (`ticker_esclusi`), capitalizzazione minima 5 miliardi, 6 candidati. Dati da Yahoo Finance (`yfinance`). Per ogni titolo calcola sei fattori come percentile rispetto al proprio settore (con meno di 8 titoli nel settore, rispetto a tutto l'universo): **valore** (P/E atteso, EV/EBITDA, P/B, FCF yield, dividendo), **qualita'** (ROE, margine operativo, debito/patrimonio, cassa su utile), **crescita**, **prezzo** (sconto dal massimo, rapporto con la media a 200 giorni), **consenso** degli analisti, **rischio** (beta, payout). Il punteggio 0-100 e' la media pesata (pesi nel mandato). Per i migliori candidati e per la `watchlist` del mandato raccoglie bilanci a 4-5 anni, P/E storico, rendimenti, stime e revisioni, target, upgrade/downgrade, calendario, notizie e concorrenti.
+2. **Report** (routine di Claude `Ricerca settimanale: report su titoli`, **domenica 23:00 UTC = lunedi' 07:00 a Shanghai**, modello Opus). Legge `research_data` a pezzi, aggiunge la sovrapposizione con il portafoglio e scrive in `research_reports` un report per candidato (sintesi, business, numeri chiave, valutazione, bilancio, stime, prezzo, analisti, catalizzatori, rischi, scenari, cosa monitorare, avvisi sui dati). Stesse regole della routine delle notizie: niente consigli, niente numeri inventati, dati mancanti dichiarati.
+
+Cambiare i criteri: modificare `settings.research_mandate` (per esempio `settori_esclusi`, `ticker_esclusi`, `watchlist` per avere un report su un titolo preciso, `n_candidati`, `pesi`). Prova a mano: `python research_data.py --dry --limit 60` (non scrive nel database).
+
+**Limiti noti**: dati Yahoo ritardati e a volte sbagliati (valute, patrimonio netto negativo, utili con voci straordinarie); le banche hanno multipli strutturalmente bassi e il punteggio e' relativo al settore; il P/E storico e' calcolato a fine esercizio sull'utile dichiarato; non ci sono modelli interni degli analisti ne' colloqui con le aziende.
+
 ## Riservatezza
 
 - `.gitignore` esclude `.env`, `.venv/`, `estratti_conto/`, `dettaglio_fondi/`, xlsx/csv/pdf/zip e le simulazioni locali (`simulazione_*.html`).
@@ -129,5 +143,7 @@ Per provare la routine: <https://claude.ai/code/routines> → «Run now». Per i
 
 - Valutare un repository nuovo e privato, senza la storia delle vecchie versioni dell'app.
 - Disattivare le registrazioni in Supabase (resta il controllo `is_app_user()`).
+- Notizie piu' dettagliate: aggiungere alla funzione di Supabase feed RSS di piu' testate, comunicati di Fed e BCE e filing 8-K della SEC per le societa' in portafoglio.
+- Ricerca: esposizione settoriale vera degli ETF (oggi non nota con precisione), storico dei punteggi settimana per settimana.
 - Copertura notizie per fondi e ETF, e per BTP/spread con una fonte dedicata.
 - Pagine di appunti non versionate: `guida meccanismi finanziari.html`, `piano_2056.html`.
