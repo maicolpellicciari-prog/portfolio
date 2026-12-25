@@ -1674,10 +1674,15 @@ function bkRevolutConsolidato(grid,mem){
     }
     if(mode!=='tx'||!cur)continue;
     const data=bkDateIt(r[0]);if(!data)continue;               // salta intestazioni e righe "Totale"
-    const v=bkMoney(r[3]);if(isNaN(v)){skipped++;continue;}
+    // Nei conti in valuta le due colonne importo cambiano ordine tra un export e l'altro (prima la valuta estera o prima l'euro):
+    // si riconosce la colonna in euro dal simbolo, non dalla posizione.
+    let colVal=r[3],colEur=r[4];
+    if(cur!=='EUR'&&bkS(colVal).includes('€')&&!bkS(colEur).includes('€'))[colVal,colEur]=[colEur,colVal];
+    if(cur!=='EUR'&&bkS(colVal).includes('€')){skipped++;continue;}   // due colonne in euro: formato non previsto, meglio non importare
+    const v=bkMoney(colVal);if(isNaN(v)){skipped++;continue;}
     const desc=bkS(r[1]),cat=bkS(r[2]).trim(),rate=BK_FX[cur];
     // valute gia' nello storico: stesso tasso fisso (cosi' gli importi combaciano); valute nuove: cambio reale di Revolut
-    const eur=cur==='EUR'?v:(rate?bkR2(v/rate):bkMoney(r[4]));
+    const eur=cur==='EUR'?v:(rate?bkR2(v/rate):bkMoney(colEur));
     if(isNaN(eur)){skipped++;continue;}
     let tipo=BK_REV_CATTIPO[cat]||'Pagamento';
     if(/Digital Assets/i.test(desc))tipo='Cambia valuta';
@@ -1690,19 +1695,26 @@ function bkRevolutConsolidato(grid,mem){
 // data entro N giorni), una a una. Va chiamata DOPO bkFingerprints, cosi' i doppioni veri (#2, #3) restano distinti.
 const bkNorm=s=>bkS(s).toLowerCase().replace(/[^a-z0-9\u00e0-\u00ff]/g,'').slice(0,40);
 function bkFuzzyDrop(rows,dbRows,days){
-  const pool={},key=(d,cur,eur)=>bkNorm(d)+'|'+cur+'|'+bkR2(+eur);
+  // in valuta estera si confronta l'importo originale: il controvalore in euro puo' cambiare di qualche centesimo tra un export e l'altro
+  const pool={},key=r=>r.valuta+'|'+bkR2(+(r.valuta==='EUR'?r.importo_eur:r.importo_orig));
   for(const d of dbRows){
     if(d.fonte!=='Revolut'||d.tipo==='annullato')continue;
-    const k=key(d.descrizione,d.valuta,d.importo_eur);(pool[k]=pool[k]||[]).push({t:Date.parse(d.data),used:false});
+    const k=key(d);(pool[k]=pool[k]||[]).push({t:Date.parse(d.data),n:bkNorm(d.descrizione),used:false});
   }
-  const keep=[];let dup=0;
-  for(const r of rows){
-    if(!r.fuzzy||r.tipo==='annullato'){keep.push(r);continue;}
-    const t=Date.parse(r.data);let best=null;
-    for(const c of pool[key(r.fpDesc,r.valuta,r.importo_eur)]||[])if(!c.used&&Math.abs(c.t-t)<=days*864e5&&(!best||Math.abs(c.t-t)<Math.abs(best.t-t)))best=c;
-    if(best){best.used=true;dup++;}else keep.push(r);
-  }
-  return{keep,dup};
+  const drop=new Set();
+  const abbina=(maxGiorni,uguale,soloSe)=>{
+    for(const r of rows){
+      if(!r.fuzzy||r.tipo==='annullato'||drop.has(r)||(soloSe&&!soloSe(r)))continue;
+      const t=Date.parse(r.data),n=bkNorm(r.fpDesc);let best=null;
+      for(const c of pool[key(r)]||[])if(!c.used&&uguale(c.n,n)&&Math.abs(c.t-t)<=maxGiorni*864e5&&(!best||Math.abs(c.t-t)<Math.abs(best.t-t)))best=c;
+      if(best){best.used=true;drop.add(r);}
+    }
+  };
+  abbina(days,(a,b)=>a===b);                                    // 1) stesso nome
+  abbina(2,(a,b)=>a.slice(0,4).length===4&&a.slice(0,4)===b.slice(0,4));   // 2) stesso esercente scritto diversamente ("Negozio" / "Negozio Srl")
+  // 3) solo valute estere: l'importo originale e' cosi' specifico che basta, anche se il nome cambia (prefisso dell'intermediario di pagamento)
+  abbina(3,()=>true,r=>r.valuta!=='EUR');
+  return{keep:rows.filter(r=>!drop.has(r)),dup:drop.size};
 }
 
 /* ---- Intesa Sanpaolo (Martina) ---- */
