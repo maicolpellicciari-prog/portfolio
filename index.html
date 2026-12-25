@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f2f2f7">
+<meta name="theme-color" content="#0b0f19">
 <title>Portafoglio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -16,7 +16,7 @@
 :root{
   --bg:#f2f2f7; --panel:#ffffff; --panel2:#f2f2f7; --line:#ececf0; --line2:#d8d8de;
   --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2);
-  --txt:#1c1c1e; --dim:#6e6e73; --accent:#007aff; --accent-soft:rgba(0,122,255,.1); --accent2:#5ac8fa;
+  --txt:#1c1c1e; --dim:#6e6e73; --accent:#38bdf8; --accent-soft:rgba(0,122,255,.1); --accent2:#5ac8fa;
   --pos:#1e8e3e; --neg:#d93025;
   --r-xl:24px; --r-lg:20px; --r-md:14px; --r-sm:10px;
   --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
@@ -309,6 +309,28 @@ tr:hover td{background:#fafafc}
 @media(max-width:700px){.rs-two{grid-template-columns:1fr}.rs-det>summary{padding:14px 14px}.rs-body{padding:4px 14px 16px}}
 .nz-foot{font-size:11.5px;color:var(--dim);text-align:center;margin-top:26px;line-height:1.5}
 body.priv .nz-w{filter:blur(6px);user-select:none}
+
+/* ===== Tema scuro (sobrio) ===== */
+:root{
+  --bg:#0b0f19; --panel:#131a2a; --panel2:#1a2336; --line:#232d43; --line2:#34415e;
+  --fill:rgba(148,163,184,.12); --fill2:rgba(148,163,184,.22);
+  --txt:#e6ecf7; --dim:#93a0bb; --accent:#38bdf8; --accent-soft:rgba(56,189,248,.14); --accent2:#7dd3fc;
+  --pos:#34d399; --neg:#f87171;
+  --r-xl:18px; --r-lg:14px; --r-md:11px; --r-sm:8px;
+  --shadow:0 0 0 1px var(--line);
+  --font:'Space Grotesk',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  color-scheme:dark;
+}
+.kpi .val,td,.al-v,.al-p,.cp-kv b,.pp-sv,.eurusd b{font-family:'JetBrains Mono',ui-monospace,monospace;letter-spacing:-.02em}
+.kpi .val{font-size:22px}
+.kpi .lab,.chartcard h3,.cp-card h3,th{text-transform:uppercase;letter-spacing:.09em;font-size:11px}
+input:focus,select:focus{background:#0f1626}
+.tab.active,.seg button.on,.seg-b.on{background:#24314c;color:#fff;box-shadow:inset 0 0 0 1px var(--line2)}
+.iconbtn:hover,.actions button:hover{background:var(--panel2)}
+.actions button.primary,.sp-act:not(.ghost),#login button,.modal .foot .save{background:var(--accent);color:#04131f;font-weight:700}
+th,.pos-tbl th:first-child{background:#101726 !important}
+.pos-tbl td:first-child{background:var(--panel) !important}
+tr:hover td{background:var(--panel2) !important}
 </style>
 </head>
 <body>
@@ -614,9 +636,9 @@ function movimentiHTML(){
 // ============================ ANALISI ALLOCAZIONE ============================
 // Tipologia di ogni strumento per ISIN. Per i fondi misti la ripartizione viene dai documenti in dettaglio_fondi/ (dati al 30/06/2026).
 const AC = {
-  glob:  {label:'Azionario globale',            color:'#007aff'},
+  glob:  {label:'Azionario globale',            color:'#38bdf8'},
   them:  {label:'Azionario tematico',           color:'#32ade6'},
-  single:{label:'Azioni singole',               color:'#af52de'},
+  single:{label:'Azioni singole',               color:'#f472b6'},
   em:    {label:'Azionario emergenti / Cina',   color:'#ff6b35'},
   lux:   {label:'EssilorLuxottica (azioni aziendali)', color:'#ff2d55'},
   bond:  {label:'Obbligazionario',              color:'#34c759'},
@@ -642,7 +664,7 @@ const classMix = h => isPensionHolding(h) ? {pens:1} : (ASSET_CLASS[h.isin] || {
 const isExtraHolding = h => { const m=classMix(h); return !!(m.pens||m.lux); };
 // Area geografica. Titoli singoli (azioni, BTP): sede dell'emittente dal prefisso ISIN. ETF e fondi: composizione dichiarata.
 // Aree: Italia, Europa (ex Italia), USA, Giappone, Cina, Altri emergenti, Altri sviluppati, Non geografico.
-const GEO_COLOR = {'Italia':'#34c759','Europa':'#007aff','USA':'#ff9f0a','Giappone':'#af52de','Cina':'#ff3b30','Altri emergenti':'#ff6b35','Altri sviluppati':'#32ade6','Non geografico':'#6e6e73','Fondi pensione (non scomposti)':'#aeaeb2'};
+const GEO_COLOR = {'Italia':'#34c759','Europa':'#38bdf8','USA':'#ff9f0a','Giappone':'#f472b6','Cina':'#ff3b30','Altri emergenti':'#ff6b35','Altri sviluppati':'#32ade6','Non geografico':'#6e6e73','Fondi pensione (non scomposti)':'#aeaeb2'};
 const GEO_DB = {'USA':'USA','Europa':'Europa','Italia':'Italia','Giappone':'Giappone','Cina/Asia':'Cina','Paesi Emergenti':'Altri emergenti','Altro':'Altri sviluppati','Commodity':'Non geografico','Crypto':'Non geografico','Globale':'Altri sviluppati'};
 // MSCI World al 31/08/2026 (justETF): USA 70,3 · Giappone 5,8 · Regno Unito 3,7 · Canada 3,4 · "altro" 16,8.
 // STIMA: dell'"altro" assegno ~12 a Europa (Francia, Svizzera, Germania, Paesi Bassi...) e ~4,8 ad altri sviluppati (Australia, Hong Kong...).
@@ -753,7 +775,7 @@ function analysisHTML(holdings, pens){
   const eqKeys=['glob','them','single','em','lux'], rows=[];
   eqKeys.forEach(k=>{ if(ca[k]>0.5) rows.push({label:AC[k].label,val:ca[k],color:AC[k].color,dot:true}); });
   const eq=eqKeys.reduce((s,k)=>s+(ca[k]||0),0);
-  if(eq>0.5) rows.push({label:'Azionario totale',val:eq,color:'#6e6e73',sub:true});
+  if(eq>0.5) rows.push({label:'Azionario totale',val:eq,color:'#93a0bb',sub:true});
   ['bond','liq','comm','crypto','other','pens'].forEach(k=>{ if(ca[k]>0.5) rows.push({label:AC[k].label,val:ca[k],color:AC[k].color,dot:true}); });
 
   // 2) area geografica
@@ -787,10 +809,10 @@ function drawStorico(){
     charts['st-'+pf]=new Chart(el,{type:'line',data:{labels:s.map(x=>x.snap_date),
       datasets:[
         {label:'Totale',data:s.map(x=>x.total),borderColor:'#ff9f0a',backgroundColor:'transparent',tension:.3},
-        {label:'Investito',data:s.map(x=>x.invested),borderColor:'#007aff',backgroundColor:'transparent',tension:.3},
+        {label:'Investito',data:s.map(x=>x.invested),borderColor:'#38bdf8',backgroundColor:'transparent',tension:.3},
         {label:'Cassa',data:s.map(x=>x.cash),borderColor:'#6e6e73',backgroundColor:'transparent',tension:.3},
-      ]},options:{plugins:{legend:{labels:{color:'#6e6e73',font:{size:11}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': €'+money(c.raw)}}},
-      scales:{x:{ticks:{color:'#6e6e73',font:{size:10}},grid:{color:'#ececf0'}},y:{ticks:{color:'#6e6e73',font:{size:10},callback:v=>'€'+money(v)},grid:{color:'#ececf0'}}}}});
+      ]},options:{plugins:{legend:{labels:{color:'#93a0bb',font:{size:11}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': €'+money(c.raw)}}},
+      scales:{x:{ticks:{color:'#93a0bb',font:{size:10}},grid:{color:'#232d43'}},y:{ticks:{color:'#93a0bb',font:{size:10},callback:v=>'€'+money(v)},grid:{color:'#232d43'}}}}});
   });
 }
 
@@ -866,7 +888,7 @@ function cassaHTML(){
   const riserva=cpNum(cp.riserva), obiett=cp.obiettivi.reduce((s,o)=>s+(cpNum(o.importo)||0),0);
   const resto=strategica-(riserva||0)-obiett;
   const haInput=riserva!==null||obiett>0;
-  const segs=[]; if(riserva) segs.push(['Riserva',riserva,'#38bdf8']); if(obiett) segs.push(['Obiettivi',obiett,'#a78bfa']);
+  const segs=[]; if(riserva) segs.push(['Riserva',riserva,'#38bdf8']); if(obiett) segs.push(['Obiettivi',obiett,'#f472b6']);
   if(resto>0) segs.push(['Resto da decidere',resto,'#34d399']);
   const segTot=segs.reduce((s,x)=>s+x[1],0)||1;
 
@@ -1196,9 +1218,9 @@ function pacDraw(){
   charts.pp=new Chart(cv,{type:'line',data:{labels,datasets:[ds('prud','Prudente','#38bdf8'),ds('base','Base','#e3b23c'),ds('amb','Ambizioso','#34d399'),
       {label:'Obiettivo FIRE',data:idx.map(()=>Math.round(cap)),borderColor:'#f87171',borderDash:[6,4],pointRadius:0,borderWidth:1.5,backgroundColor:'transparent'}]},
     options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{labels:{color:'#6e6e73',font:{size:11}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+eur0(c.raw)}}},
-      scales:{x:{title:{display:true,text:'età',color:'#6e6e73'},ticks:{color:'#6e6e73',font:{size:10}},grid:{color:'#ececf0'}},
-              y:{ticks:{color:'#6e6e73',font:{size:10},callback:v=>PRIV?'':(v/1000000).toFixed(1).replace('.',',')+' M'},grid:{color:'#ececf0'}}}}});
+      plugins:{legend:{labels:{color:'#93a0bb',font:{size:11}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+eur0(c.raw)}}},
+      scales:{x:{title:{display:true,text:'età',color:'#93a0bb'},ticks:{color:'#93a0bb',font:{size:10}},grid:{color:'#232d43'}},
+              y:{ticks:{color:'#93a0bb',font:{size:10},callback:v=>PRIV?'':(v/1000000).toFixed(1).replace('.',',')+' M'},grid:{color:'#232d43'}}}}});
 }
 
 function pacWire(){
@@ -1432,7 +1454,7 @@ function speseUI(){
   <div class="sp-seg" style="margin-bottom:12px">${psel}</div>
   <div class="kpis" id="sp-kpis"></div>
   <div class="sp-bar">
-    <div class="sp-leg"><span><i style="background:var(--pos)"></i>Entrate</span><span><i style="background:var(--neg)"></i>Uscite</span><span><i style="background:#ff9f0a"></i>Risparmio</span><span><i style="background:#007aff"></i>Investimenti</span></div>
+    <div class="sp-leg"><span><i style="background:var(--pos)"></i>Entrate</span><span><i style="background:var(--neg)"></i>Uscite</span><span><i style="background:#ff9f0a"></i>Risparmio</span><span><i style="background:#38bdf8"></i>Investimenti</span></div>
     <div class="sp-seg"><button class="seg-b ${spState.gran==='annuale'?'on':''}" data-sp-gran="annuale">Annuale</button><button class="seg-b ${spState.gran==='mensile'?'on':''}" data-sp-gran="mensile">Mensile</button></div>
   </div>
   <div class="sp-grid">
@@ -1458,17 +1480,17 @@ function spDraw(){
   if(spState.per==='12m'&&A.months.length>=13){const pv=spTotFor(A,A.months.slice(-24,-12));dU=spDelta(cur.u,pv.u,true);dR=spDelta(risp,pv.e-pv.u,false);}
   else if(spState.per==='anno'&&A.years.length>=2){const py=A.years[A.years.length-2];const pm=A.months.filter(m=>m.startsWith(py)).slice(0,ms.length);const pv=spTotFor(A,pm);dU=spDelta(cur.u,pv.u,true);dR=spDelta(risp,pv.e-pv.u,false);}
   const rc=risp>=0?'var(--pos)':'var(--neg)';
-  $("#sp-kpis").innerHTML=`<div class="kpi"><div class="lab">Entrate</div><div class="val">${spEur(cur.e)}</div></div><div class="kpi"><div class="lab">Uscite</div><div class="val">${spEur(cur.u)}</div><div class="sub">${dU}</div></div><div class="kpi"><div class="lab">Risparmio</div><div class="val" style="color:${rc}">${spEur(risp)}</div><div class="sub">${dR}</div></div><div class="kpi"><div class="lab">Tasso di risparmio</div><div class="val" style="color:${rc}">${tasso}%</div></div><div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#007aff">${spEur(cur.i)}</div></div>`;
+  $("#sp-kpis").innerHTML=`<div class="kpi"><div class="lab">Entrate</div><div class="val">${spEur(cur.e)}</div></div><div class="kpi"><div class="lab">Uscite</div><div class="val">${spEur(cur.u)}</div><div class="sub">${dU}</div></div><div class="kpi"><div class="lab">Risparmio</div><div class="val" style="color:${rc}">${spEur(risp)}</div><div class="sub">${dR}</div></div><div class="kpi"><div class="lab">Tasso di risparmio</div><div class="val" style="color:${rc}">${tasso}%</div></div><div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#38bdf8">${spEur(cur.i)}</div></div>`;
   const ab=$("#sp-altro");ab.textContent='Altro '+Math.round(A.altroPct)+'%';ab.style.color=A.altroPct>25?'var(--neg)':'var(--dim)';
   const annual=spState.gran==='annuale',lab=annual?A.years:A.months;
   const inc=lab.map(k=>annual?(A.yearly.entrate[k]||0):A.monthly[k].e),out=lab.map(k=>annual?(A.yearly.uscite[k]||0):A.monthly[k].u),invd=lab.map(k=>annual?(A.yearly.investimenti[k]||0):A.monthly[k].i),rsp=inc.map((v,i)=>v-out[i]);
   $("#sp-s1").textContent=(annual?'annuale':'mensile')+' · con trend di risparmio';
-  const gopt=(onClick)=>({responsive:true,maintainAspectRatio:false,onClick,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+(c.dataset.label?c.dataset.label+': ':'')+spEur(c.raw)}}},scales:{x:{ticks:{color:'#6e6e73',font:{size:10}},grid:{color:'#ececf0'}},y:{ticks:{color:'#6e6e73',font:{size:10},callback:v=>PRIV?'':(v/1000)+'k'},grid:{color:'#ececf0'}}}});
+  const gopt=(onClick)=>({responsive:true,maintainAspectRatio:false,onClick,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+(c.dataset.label?c.dataset.label+': ':'')+spEur(c.raw)}}},scales:{x:{ticks:{color:'#93a0bb',font:{size:10}},grid:{color:'#232d43'}},y:{ticks:{color:'#93a0bb',font:{size:10},callback:v=>PRIV?'':(v/1000)+'k'},grid:{color:'#232d43'}}}});
   spState.charts.c1=new Chart(document.getElementById('sp-c1'),{data:{labels:lab,datasets:[{type:'bar',label:'Entrate',data:inc,backgroundColor:'#34c759',borderRadius:3},{type:'bar',label:'Uscite',data:out,backgroundColor:'#ff3b30',borderRadius:3},{type:'line',label:'Risparmio',data:rsp,borderColor:'#ff9f0a',backgroundColor:'transparent',borderWidth:2,tension:.3,pointRadius:annual?4:2}]},options:gopt((e,els)=>{if(els.length)spSetDrill('periodo',lab[els[0].index]);})});
-  spState.charts.c2=new Chart(document.getElementById('sp-c2'),{type:'bar',data:{labels:lab,datasets:[{label:'Investimenti',data:invd,backgroundColor:'#007aff',borderRadius:3}]},options:gopt((e,els)=>{if(els.length)spSetDrill('periodo-inv',lab[els[0].index]);})});
+  spState.charts.c2=new Chart(document.getElementById('sp-c2'),{type:'bar',data:{labels:lab,datasets:[{label:'Investimenti',data:invd,backgroundColor:'#38bdf8',borderRadius:3}]},options:gopt((e,els)=>{if(els.length)spSetDrill('periodo-inv',lab[els[0].index]);})});
   const ce=Object.entries(A.cat).sort((a,b)=>b[1]-a[1]);
-  spState.charts.c3=new Chart(document.getElementById('sp-c3'),{type:'doughnut',data:{labels:ce.map(x=>x[0]),datasets:[{data:ce.map(x=>x[1]),backgroundColor:['#ff9f0a','#007aff','#34c759','#ff3b30','#af52de','#ff6b35','#32ade6','#aeaeb2','#ff2d55','#8ac926','#bf5af2','#ffcc00'],borderColor:'#ffffff',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,cutout:'58%',onClick:(e,els)=>{if(els.length)spSetDrill('categoria',ce[els[0].index][0]);},plugins:{legend:{position:'right',labels:{color:'#6e6e73',font:{size:10},boxWidth:10,padding:5}},tooltip:{callbacks:{label:c=>' '+c.label+': '+spEur(c.raw)}}}}});
-  spState.charts.c4=new Chart(document.getElementById('sp-c4'),{type:'bar',data:{labels:A.years,datasets:[{label:'Entrate',data:A.years.map(y=>Math.round((A.yearly.entrate[y]||0)/A.mesi_anno[y])),backgroundColor:'#34c759',borderRadius:3},{label:'Uscite',data:A.years.map(y=>Math.round((A.yearly.uscite[y]||0)/A.mesi_anno[y])),backgroundColor:'#ff3b30',borderRadius:3},{label:'Investimenti',data:A.years.map(y=>Math.round((A.yearly.investimenti[y]||0)/A.mesi_anno[y])),backgroundColor:'#007aff',borderRadius:3}]},options:gopt()});
+  spState.charts.c3=new Chart(document.getElementById('sp-c3'),{type:'doughnut',data:{labels:ce.map(x=>x[0]),datasets:[{data:ce.map(x=>x[1]),backgroundColor:['#ff9f0a','#38bdf8','#34c759','#ff3b30','#f472b6','#ff6b35','#32ade6','#aeaeb2','#ff2d55','#8ac926','#bf5af2','#ffcc00'],borderColor:'#131a2a',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,cutout:'58%',onClick:(e,els)=>{if(els.length)spSetDrill('categoria',ce[els[0].index][0]);},plugins:{legend:{position:'right',labels:{color:'#93a0bb',font:{size:10},boxWidth:10,padding:5}},tooltip:{callbacks:{label:c=>' '+c.label+': '+spEur(c.raw)}}}}});
+  spState.charts.c4=new Chart(document.getElementById('sp-c4'),{type:'bar',data:{labels:A.years,datasets:[{label:'Entrate',data:A.years.map(y=>Math.round((A.yearly.entrate[y]||0)/A.mesi_anno[y])),backgroundColor:'#34c759',borderRadius:3},{label:'Uscite',data:A.years.map(y=>Math.round((A.yearly.uscite[y]||0)/A.mesi_anno[y])),backgroundColor:'#ff3b30',borderRadius:3},{label:'Investimenti',data:A.years.map(y=>Math.round((A.yearly.investimenti[y]||0)/A.mesi_anno[y])),backgroundColor:'#38bdf8',borderRadius:3}]},options:gopt()});
   $("#sp-note").innerHTML='Mesi presenti ('+spState.tab+'): '+A.years.map(y=>y+': '+A.mesi_anno[y]).join(' · ')+'. La media divide per questi, non per 12.';
   spDrillRender();
 }
@@ -2213,7 +2235,7 @@ function rgDrawList(){
     <div class="kpi"><div class="lab">Entrate</div><div class="val">${spEur(ent)}</div></div>
     <div class="kpi"><div class="lab">Uscite</div><div class="val">${spEur(usc)}</div></div>
     <div class="kpi"><div class="lab">Risparmio</div><div class="val" style="color:${risp>=0?'var(--pos)':'var(--neg)'}">${spEur(risp)}</div></div>
-    <div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#007aff">${spEur(inv)}</div></div>`;
+    <div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#38bdf8">${spEur(inv)}</div></div>`;
   const shown=rows.slice(0,s.limit);
   const body=shown.map(r=>{
     const flow=RG_FLOW.includes(r.tipo),eur=+r.importo_eur,d=rgClean(r.descrizione);
