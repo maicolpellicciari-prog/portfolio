@@ -1432,7 +1432,7 @@ function speseUI(){
   <div class="sp-seg" style="margin-bottom:12px">${psel}</div>
   <div class="kpis" id="sp-kpis"></div>
   <div class="sp-bar">
-    <div class="sp-leg"><span><i style="background:var(--pos)"></i>Entrate</span><span><i style="background:var(--neg)"></i>Uscite</span><span><i style="background:#ff9f0a"></i>Risparmio</span><span><i style="background:#af52de"></i>Investimenti</span></div>
+    <div class="sp-leg"><span><i style="background:var(--pos)"></i>Entrate</span><span><i style="background:var(--neg)"></i>Uscite</span><span><i style="background:#ff9f0a"></i>Risparmio</span><span><i style="background:#007aff"></i>Investimenti</span></div>
     <div class="sp-seg"><button class="seg-b ${spState.gran==='annuale'?'on':''}" data-sp-gran="annuale">Annuale</button><button class="seg-b ${spState.gran==='mensile'?'on':''}" data-sp-gran="mensile">Mensile</button></div>
   </div>
   <div class="sp-grid">
@@ -1458,17 +1458,17 @@ function spDraw(){
   if(spState.per==='12m'&&A.months.length>=13){const pv=spTotFor(A,A.months.slice(-24,-12));dU=spDelta(cur.u,pv.u,true);dR=spDelta(risp,pv.e-pv.u,false);}
   else if(spState.per==='anno'&&A.years.length>=2){const py=A.years[A.years.length-2];const pm=A.months.filter(m=>m.startsWith(py)).slice(0,ms.length);const pv=spTotFor(A,pm);dU=spDelta(cur.u,pv.u,true);dR=spDelta(risp,pv.e-pv.u,false);}
   const rc=risp>=0?'var(--pos)':'var(--neg)';
-  $("#sp-kpis").innerHTML=`<div class="kpi"><div class="lab">Entrate</div><div class="val">${spEur(cur.e)}</div></div><div class="kpi"><div class="lab">Uscite</div><div class="val">${spEur(cur.u)}</div><div class="sub">${dU}</div></div><div class="kpi"><div class="lab">Risparmio</div><div class="val" style="color:${rc}">${spEur(risp)}</div><div class="sub">${dR}</div></div><div class="kpi"><div class="lab">Tasso di risparmio</div><div class="val" style="color:${rc}">${tasso}%</div></div><div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#af52de">${spEur(cur.i)}</div></div>`;
+  $("#sp-kpis").innerHTML=`<div class="kpi"><div class="lab">Entrate</div><div class="val">${spEur(cur.e)}</div></div><div class="kpi"><div class="lab">Uscite</div><div class="val">${spEur(cur.u)}</div><div class="sub">${dU}</div></div><div class="kpi"><div class="lab">Risparmio</div><div class="val" style="color:${rc}">${spEur(risp)}</div><div class="sub">${dR}</div></div><div class="kpi"><div class="lab">Tasso di risparmio</div><div class="val" style="color:${rc}">${tasso}%</div></div><div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#007aff">${spEur(cur.i)}</div></div>`;
   const ab=$("#sp-altro");ab.textContent='Altro '+Math.round(A.altroPct)+'%';ab.style.color=A.altroPct>25?'var(--neg)':'var(--dim)';
   const annual=spState.gran==='annuale',lab=annual?A.years:A.months;
   const inc=lab.map(k=>annual?(A.yearly.entrate[k]||0):A.monthly[k].e),out=lab.map(k=>annual?(A.yearly.uscite[k]||0):A.monthly[k].u),invd=lab.map(k=>annual?(A.yearly.investimenti[k]||0):A.monthly[k].i),rsp=inc.map((v,i)=>v-out[i]);
   $("#sp-s1").textContent=(annual?'annuale':'mensile')+' · con trend di risparmio';
   const gopt=(onClick)=>({responsive:true,maintainAspectRatio:false,onClick,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+(c.dataset.label?c.dataset.label+': ':'')+spEur(c.raw)}}},scales:{x:{ticks:{color:'#6e6e73',font:{size:10}},grid:{color:'#ececf0'}},y:{ticks:{color:'#6e6e73',font:{size:10},callback:v=>PRIV?'':(v/1000)+'k'},grid:{color:'#ececf0'}}}});
   spState.charts.c1=new Chart(document.getElementById('sp-c1'),{data:{labels:lab,datasets:[{type:'bar',label:'Entrate',data:inc,backgroundColor:'#34c759',borderRadius:3},{type:'bar',label:'Uscite',data:out,backgroundColor:'#ff3b30',borderRadius:3},{type:'line',label:'Risparmio',data:rsp,borderColor:'#ff9f0a',backgroundColor:'transparent',borderWidth:2,tension:.3,pointRadius:annual?4:2}]},options:gopt((e,els)=>{if(els.length)spSetDrill('periodo',lab[els[0].index]);})});
-  spState.charts.c2=new Chart(document.getElementById('sp-c2'),{type:'bar',data:{labels:lab,datasets:[{label:'Investimenti',data:invd,backgroundColor:'#af52de',borderRadius:3}]},options:gopt((e,els)=>{if(els.length)spSetDrill('periodo-inv',lab[els[0].index]);})});
+  spState.charts.c2=new Chart(document.getElementById('sp-c2'),{type:'bar',data:{labels:lab,datasets:[{label:'Investimenti',data:invd,backgroundColor:'#007aff',borderRadius:3}]},options:gopt((e,els)=>{if(els.length)spSetDrill('periodo-inv',lab[els[0].index]);})});
   const ce=Object.entries(A.cat).sort((a,b)=>b[1]-a[1]);
   spState.charts.c3=new Chart(document.getElementById('sp-c3'),{type:'doughnut',data:{labels:ce.map(x=>x[0]),datasets:[{data:ce.map(x=>x[1]),backgroundColor:['#ff9f0a','#007aff','#34c759','#ff3b30','#af52de','#ff6b35','#32ade6','#aeaeb2','#ff2d55','#8ac926','#bf5af2','#ffcc00'],borderColor:'#ffffff',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,cutout:'58%',onClick:(e,els)=>{if(els.length)spSetDrill('categoria',ce[els[0].index][0]);},plugins:{legend:{position:'right',labels:{color:'#6e6e73',font:{size:10},boxWidth:10,padding:5}},tooltip:{callbacks:{label:c=>' '+c.label+': '+spEur(c.raw)}}}}});
-  spState.charts.c4=new Chart(document.getElementById('sp-c4'),{type:'bar',data:{labels:A.years,datasets:[{label:'Entrate',data:A.years.map(y=>Math.round((A.yearly.entrate[y]||0)/A.mesi_anno[y])),backgroundColor:'#34c759',borderRadius:3},{label:'Uscite',data:A.years.map(y=>Math.round((A.yearly.uscite[y]||0)/A.mesi_anno[y])),backgroundColor:'#ff3b30',borderRadius:3},{label:'Investimenti',data:A.years.map(y=>Math.round((A.yearly.investimenti[y]||0)/A.mesi_anno[y])),backgroundColor:'#af52de',borderRadius:3}]},options:gopt()});
+  spState.charts.c4=new Chart(document.getElementById('sp-c4'),{type:'bar',data:{labels:A.years,datasets:[{label:'Entrate',data:A.years.map(y=>Math.round((A.yearly.entrate[y]||0)/A.mesi_anno[y])),backgroundColor:'#34c759',borderRadius:3},{label:'Uscite',data:A.years.map(y=>Math.round((A.yearly.uscite[y]||0)/A.mesi_anno[y])),backgroundColor:'#ff3b30',borderRadius:3},{label:'Investimenti',data:A.years.map(y=>Math.round((A.yearly.investimenti[y]||0)/A.mesi_anno[y])),backgroundColor:'#007aff',borderRadius:3}]},options:gopt()});
   $("#sp-note").innerHTML='Mesi presenti ('+spState.tab+'): '+A.years.map(y=>y+': '+A.mesi_anno[y]).join(' · ')+'. La media divide per questi, non per 12.';
   spDrillRender();
 }
@@ -1572,7 +1572,7 @@ function bkPrevMonth(d){let y=+d.slice(0,4),m=+d.slice(5,7)-1;if(m<1){m=12;y--;}
 function bkCredemClass(D,C,v){
   const U=D.toUpperCase();
   if(/ADDEBITO MESE CARTA EGO/.test(U))return{canale:'Carta Ego',categoria:'Carta Ego',tipo:'spesa'};
-  if(/SEPA DD CORE DA PAYPAL/.test(U))return v<0?{canale:'PayPal',categoria:'Abbonamenti',tipo:'spesa'}:{canale:'PayPal',categoria:'Rimborso',tipo:'rimborso'};
+  if(/SEPA DD CORE DA PAYPAL/.test(U))return v<0?{canale:'PayPal',categoria:'PayPal',tipo:'spesa'}:{canale:'PayPal',categoria:'Rimborso',tipo:'rimborso'};
   const b={canale:'Credem c/c'};
   if(/PREAUTORIZZATO MORGAN STANLEY/.test(U))return{...b,categoria:'PAC',tipo:'investimento'};
   if(/(ACQUISTO|VENDITA) TITOLI|SOTTOSCRIZIONE FONDI|RIMBORSO TITOLI/.test(U))return{...b,categoria:'Titoli',tipo:'investimento'};
@@ -2213,7 +2213,7 @@ function rgDrawList(){
     <div class="kpi"><div class="lab">Entrate</div><div class="val">${spEur(ent)}</div></div>
     <div class="kpi"><div class="lab">Uscite</div><div class="val">${spEur(usc)}</div></div>
     <div class="kpi"><div class="lab">Risparmio</div><div class="val" style="color:${risp>=0?'var(--pos)':'var(--neg)'}">${spEur(risp)}</div></div>
-    <div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#af52de">${spEur(inv)}</div></div>`;
+    <div class="kpi"><div class="lab">Investito</div><div class="val" style="color:#007aff">${spEur(inv)}</div></div>`;
   const shown=rows.slice(0,s.limit);
   const body=shown.map(r=>{
     const flow=RG_FLOW.includes(r.tipo),eur=+r.importo_eur,d=rgClean(r.descrizione);
