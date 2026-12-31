@@ -517,6 +517,12 @@ function render(){
   if(currentTab==='storico'){ drawStorico(); wireStorico(); }
 }
 
+// Riquadri in alto: i fondi pensione tenuti tra le posizioni (Previmoda) vanno sotto "Pensione", fuori da Investito e P&L. Il totale non cambia.
+function kpiTotals(holdings, cash_items, pension_items){
+  const all=totals(holdings,cash_items,pension_items);
+  const t=totals(holdings.filter(h=>!isPensionHolding(h)),cash_items,pension_items);
+  return {...t, pensione: t.pensione+all.invested-t.invested, total: all.total};
+}
 function kpiRow(t, withPension, beni=0){
   const plc = t.pl>=0?'pos':'neg', s=t.pl>=0?'+':'';
   return `<div class="kpis">
@@ -563,8 +569,8 @@ function pensionPanel(pf){
 }
 
 function portfolioHTML(pf){
-  const d=state[pf], t=totals(d.holdings,d.cash_items,d.pension_items);
-  const withP = d.pension_items.length>0;
+  const d=state[pf], t=kpiTotals(d.holdings,d.cash_items,d.pension_items);
+  const withP = t.pensione>0;
   return kpiRow(t,withP,beniTot(pf))
     + `<div class="actions">
         <button class="primary" data-act="add">+ Acquisto / posizione</button>
@@ -585,7 +591,7 @@ function combinedHTML(){
   const hs=[...state.maicol.holdings,...state.martina.holdings];
   const cash=[...state.maicol.cash_items,...state.martina.cash_items];
   const pens=[...state.maicol.pension_items,...state.martina.pension_items];
-  const t=totals(hs,cash,pens);
+  const t=kpiTotals(hs,cash,pens);
   return `<h2 style="margin-bottom:16px">Patrimonio combinato</h2>`+kpiRow(t,true,beniTot())+analysisHTML(hs,pens)+beniPanel();
 }
 
