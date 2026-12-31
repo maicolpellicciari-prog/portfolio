@@ -449,6 +449,8 @@ async function loadAll(){
   state.storico.maicol = (hist.data||[]).filter(h=>h.portfolio==='maicol');
   state.storico.martina = (hist.data||[]).filter(h=>h.portfolio==='martina');
   state.transactions = tx.data||[];
+  state.beni = [];
+  try{ const b=JSON.parse(settings.beni_valore||'[]'); if(Array.isArray(b)) state.beni=b; }catch(e){}
 }
 
 // ============================ CALC ============================
@@ -511,17 +513,19 @@ function render(){
   if(currentTab==='maicol'){ wirePortfolio('maicol'); wireAna(); }
   if(currentTab==='martina'){ wirePortfolio('martina'); wireAna(); }
   if(currentTab==='combinato'){ wireAna(); }
+  if(['maicol','martina','combinato'].includes(currentTab)) wireBeni();
   if(currentTab==='storico'){ drawStorico(); wireStorico(); }
 }
 
-function kpiRow(t, withPension){
+function kpiRow(t, withPension, beni=0){
   const plc = t.pl>=0?'pos':'neg', s=t.pl>=0?'+':'';
   return `<div class="kpis">
     <div class="kpi"><div class="lab">Investito</div><div class="val">€${money(t.invested)}</div></div>
     <div class="kpi"><div class="lab">P&L</div><div class="val ${plc}">${s}€${money(t.pl)}</div><div class="sub ${plc}">${s}${t.plpct.toFixed(1)}%</div></div>
     <div class="kpi"><div class="lab">Cassa</div><div class="val">€${money(t.cassa)}</div></div>
     ${withPension?`<div class="kpi"><div class="lab">Pensione</div><div class="val">€${money(t.pensione)}</div></div>`:''}
-    <div class="kpi"><div class="lab">Totale</div><div class="val">€${money(t.total)}</div></div>
+    ${beni?`<div class="kpi"><div class="lab">Beni di valore</div><div class="val">€${money(beni)}</div></div>`:''}
+    <div class="kpi"><div class="lab">Totale</div><div class="val">€${money(t.total+beni)}</div></div>
   </div>`;
 }
 
@@ -561,7 +565,7 @@ function pensionPanel(pf){
 function portfolioHTML(pf){
   const d=state[pf], t=totals(d.holdings,d.cash_items,d.pension_items);
   const withP = d.pension_items.length>0;
-  return kpiRow(t,withP)
+  return kpiRow(t,withP,beniTot(pf))
     + `<div class="actions">
         <button class="primary" data-act="add">+ Acquisto / posizione</button>
         <button data-act="prices">Aggiorna prezzi</button>
@@ -573,7 +577,8 @@ function portfolioHTML(pf){
     + analysisHTML(d.holdings, d.pension_items)
     + positionsTable(pf)
     + cashPanel(pf)
-    + pensionPanel(pf);
+    + pensionPanel(pf)
+    + beniPanel(pf);
 }
 
 function combinedHTML(){
@@ -581,7 +586,52 @@ function combinedHTML(){
   const cash=[...state.maicol.cash_items,...state.martina.cash_items];
   const pens=[...state.maicol.pension_items,...state.martina.pension_items];
   const t=totals(hs,cash,pens);
-  return `<h2 style="margin-bottom:16px">Patrimonio combinato</h2>`+kpiRow(t,true)+analysisHTML(hs,pens);
+  return `<h2 style="margin-bottom:16px">Patrimonio combinato</h2>`+kpiRow(t,true,beniTot())+analysisHTML(hs,pens)+beniPanel();
+}
+
+// ---- beni di valore (orologi, gioielli) ----
+// Dati in settings (chiave 'beni_valore'): entrano nel totale patrimonio, non in analisi, Cassa, PAC e snapshot.
+const beniQuota = (b,pf) => !pf ? 1 : (b.di==='entrambi' ? .5 : (b.di===pf ? 1 : 0));
+const beniTot = pf => (state.beni||[]).reduce((s,b)=>s+(+b.costo||0)*beniQuota(b,pf),0);
+const beniEsc = x => String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function beniPanel(pf){
+  const nome={maicol:'Maicol',martina:'Martina',entrambi:'Entrambi'};
+  const list=(state.beni||[]).map((b,i)=>({b,i})).filter(x=>beniQuota(x.b,pf)>0);
+  const rows=list.map(({b,i})=>`<tr><td><span class="nm">${beniEsc(b.nome)}</span><br><span class="isin">${nome[b.di]||''}${b.acquisto?' · comprato '+beniEsc(b.acquisto):''}</span></td>
+      <td>€${money((+b.costo||0)*beniQuota(b,pf))}</td>
+      <td><button class="edit" data-bene="${i}">✎</button></td></tr>`).join("");
+  return `<div class="panel"><div class="phead">Beni di valore${pf?' · quota di '+nome[pf]:''}</div>
+    ${list.length?`<table class="pos-tbl"><thead><tr><th>Bene</th><th>Costo</th><th></th></tr></thead>
+    <tbody>${rows}<tr><td><b>Totale</b></td><td><b>€${money(beniTot(pf))}</b></td><td></td></tr></tbody></table>`:''}
+    <div style="padding:12px 18px"><button class="cp-btn" id="bene-add">+ Aggiungi bene</button>
+    <div class="dim" style="font-size:12px;margin-top:8px">Iscritti al costo di acquisto. Contano nel totale, non in analisi, Cassa, PAC e storico.</div></div></div>`;
+}
+function wireBeni(){
+  $("#view").querySelectorAll("[data-bene]").forEach(b=>b.onclick=()=>modalBene(+b.dataset.bene));
+  const a=$("#bene-add"); if(a) a.onclick=()=>modalBene(-1);
+}
+async function saveBeni(list){
+  const {error}=await sb.from('settings').upsert({key:'beni_valore',value:JSON.stringify(list)},{onConflict:'key'});
+  if(error){ alert("Errore salvataggio: "+error.message); return false; }
+  state.beni=list; return true;
+}
+function modalBene(i){
+  const b=state.beni[i]||{nome:'',di:'entrambi',costo:'',acquisto:''};
+  const opt=(k,l)=>`<option value="${k}"${b.di===k?' selected':''}>${l}</option>`;
+  openModal(`<h2>${i<0?'Nuovo bene':beniEsc(b.nome)}</h2>
+    <label>Nome</label><input id="b-n" value="${beniEsc(b.nome)}">
+    <label>Di chi è</label><select id="b-di">${opt('entrambi','Di entrambi (50% ciascuno)')}${opt('maicol','Maicol')}${opt('martina','Martina')}</select>
+    <label>Costo (€)</label><input id="b-c" type="number" step="any" value="${b.costo??''}">
+    <label>Comprato (es. 09/2025)</label><input id="b-a" value="${beniEsc(b.acquisto)}">
+    <div class="foot">${i<0?'':'<button class="cancel" id="b-del">Elimina</button>'}<button class="cancel" data-close>Annulla</button><button class="save" id="msave">Salva</button></div>`);
+  const done=async list=>{ if(await saveBeni(list)){ closeModal(); setStatus("Salvato"); render(); } };
+  $("#msave").onclick=()=>{
+    const nome=$("#b-n").value.trim(), costo=parseFloat($("#b-c").value);
+    if(!nome||!(costo>0)){ alert("Inserisci nome e costo."); return; }
+    const n={nome,di:$("#b-di").value,costo,acquisto:$("#b-a").value.trim()};
+    done(i<0 ? [...state.beni,n] : state.beni.map((x,j)=>j===i?n:x));
+  };
+  const del=$("#b-del"); if(del) del.onclick=()=>{ if(confirm("Eliminare "+b.nome+"?")) done(state.beni.filter((x,j)=>j!==i)); };
 }
 
 // ---- storico ----
